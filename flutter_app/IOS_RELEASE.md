@@ -55,7 +55,9 @@ workflow (`.github/workflows/ios.yml`). It builds on a GitHub Mac, signs with
 an App Store Connect API key (Admin role; Xcode creates the distribution
 certificate and profile) and uploads to App Store Connect. Repository
 secrets: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY` (the .p8 text) and
-`FIREBASE_IOS_PLIST_BASE64`. The build number defaults to 100 + run number.
+`FIREBASE_IOS_PLIST_BASE64`. Signing uses codemagic-cli-tools with a
+per-run distribution certificate that is revoked at the end; the build
+number is one more than the last in App Store Connect.
 
 **On a Mac:**
 
