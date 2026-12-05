@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -79,7 +80,10 @@ class FakeRepository implements AppRepository {
   Future<void> deleteTeacher(SchoolMember teacher) async =>
       adminCalls.add('deleteTeacher:${teacher.uid}');
   @override
-  Future<Handover> createFamily({required String name, String phone = ''}) async {
+  Future<Handover> createFamily({
+    required String name,
+    String phone = '',
+  }) async {
     adminCalls.add('createFamily:$name');
     return Handover(
       name: name,
@@ -165,6 +169,13 @@ class FakeRepository implements AppRepository {
     auth.add(loginUid);
   }
 
+  int appleCalls = 0;
+  @override
+  Future<void> signInWithApple() async {
+    appleCalls++;
+    auth.add(loginUid);
+  }
+
   final resetEmails = <String>[];
   @override
   Future<void> sendPasswordReset(String email) async {
@@ -173,6 +184,15 @@ class FakeRepository implements AppRepository {
 
   @override
   Future<void> signOut() async {
+    auth.add(null);
+  }
+
+  int deleteCalls = 0;
+  Object? deleteError;
+  @override
+  Future<void> deleteMyAccount() async {
+    deleteCalls++;
+    if (deleteError != null) throw deleteError!;
     auth.add(null);
   }
 
@@ -271,9 +291,9 @@ void main() {
           ..addFont(rootBundle.load('assets/fonts/roboto-regular.ttf'))
           ..addFont(rootBundle.load('assets/fonts/roboto-bold.ttf')))
         .load();
-    await (FontLoader('Fredoka')
-          ..addFont(rootBundle.load('assets/fonts/fredoka.ttf')))
-        .load();
+    await (FontLoader(
+      'Fredoka',
+    )..addFont(rootBundle.load('assets/fonts/fredoka.ttf'))).load();
     await (FontLoader(
       'MaterialIcons',
     )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
@@ -362,6 +382,41 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets('iPhone sign-in offers Apple next to Google; Android does not', (
+    tester,
+  ) async {
+    viewport(tester);
+    final repo = FakeRepository();
+    addTearDown(repo.dispose);
+    Future<void> openSignIn() async {
+      await tester.pumpWidget(ImaanApp(repository: repo));
+      await enterSection(tester, school: false);
+      await tester.tap(find.byKey(const Key('open-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('home-sign-in')));
+      await tester.pumpAndSettle();
+    }
+
+    await openSignIn();
+    expect(find.byKey(const Key('google-sign-in')), findsOneWidget);
+    expect(find.byKey(const Key('apple-sign-in')), findsNothing);
+
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    try {
+      await tester.pumpWidget(const SizedBox());
+      await openSignIn();
+      expect(find.byKey(const Key('google-sign-in')), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('apple-sign-in')));
+      await tester.tap(find.byKey(const Key('apple-sign-in')));
+      await tester.pumpAndSettle();
+      expect(repo.appleCalls, 1);
+      expect(find.byType(LearningDashboard), findsOneWidget);
+    } finally {
+      await tester.pumpWidget(const SizedBox());
+      debugDefaultTargetPlatformOverride = null;
+    }
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('individual home opens a side menu with profile and settings', (
     tester,
   ) async {
@@ -420,6 +475,61 @@ void main() {
     await tester.tap(find.byKey(const Key('menu-faq')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('faq-list')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('an individual deletes their account only after typing DELETE', (
+    tester,
+  ) async {
+    viewport(tester);
+    final previousEntitlement = Entitlement.instance;
+    final entitlement = Entitlement(backend: FakeBilling(), persist: false);
+    Entitlement.instance = entitlement;
+    addTearDown(() {
+      Entitlement.instance = previousEntitlement;
+      entitlement.dispose();
+    });
+    final repo = FakeRepository()..initial = 'individual';
+    addTearDown(repo.dispose);
+    await tester.pumpWidget(ImaanApp(repository: repo));
+    await enterSection(tester);
+    await tester.tap(find.byKey(const Key('open-menu')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('menu-delete-account')),
+      120,
+      scrollable: find.descendant(
+        of: find.byKey(const Key('learner-menu')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('menu-delete-account')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('delete-account-dialog')), findsOneWidget);
+    // Disabled until the word is typed.
+    await tester.tap(find.byKey(const Key('delete-account-submit')));
+    await tester.pump();
+    expect(repo.deleteCalls, 0);
+    // A server refusal is shown, and the account stays signed in.
+    repo.deleteError = StateError('Could not delete right now.');
+    await tester.enterText(
+      find.byKey(const Key('delete-account-confirm')),
+      'delete',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('delete-account-submit')));
+    await tester.pumpAndSettle();
+    expect(repo.deleteCalls, 1);
+    expect(find.byKey(const Key('delete-account-error')), findsOneWidget);
+    repo.deleteError = null;
+    await tester.tap(find.byKey(const Key('delete-account-submit')));
+    await tester.pumpAndSettle();
+    expect(repo.deleteCalls, 2);
+    expect(find.byKey(const Key('delete-account-dialog')), findsNothing);
+    // Signed out: the menu offers Sign in instead of a profile.
+    await tester.tap(find.byKey(const Key('open-menu')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('menu-name')), findsNothing);
+    expect(find.byKey(const Key('home-sign-in')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
   testWidgets(

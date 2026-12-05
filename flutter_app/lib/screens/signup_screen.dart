@@ -3,7 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../app_theme.dart';
 import '../data/app_repository.dart';
 import '../data/registration.dart';
-import 'auth_screen.dart' show GoogleButton, OrDivider;
+import 'auth_screen.dart' show AppleButton, GoogleButton, OrDivider;
 
 class SignupScreen extends StatefulWidget {
   const SignupScreen({
@@ -104,6 +104,21 @@ class _SignupScreenState extends State<SignupScreen> {
     }
   }
 
+  Future<void> _apple() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.repository.signInWithApple();
+    } catch (e) {
+      if (mounted) setState(() => _error = friendlyError(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_busy,
@@ -149,6 +164,10 @@ class _SignupScreenState extends State<SignupScreen> {
                       ),
                       const SizedBox(height: 20),
                       if (_kind == RegistrationKind.individual) ...[
+                        if (appleSignInAvailable) ...[
+                          AppleButton(onPressed: _busy ? null : _apple),
+                          const SizedBox(height: 12),
+                        ],
                         GoogleButton(onPressed: _busy ? null : _google),
                         const OrDivider(),
                       ],

@@ -41,6 +41,7 @@ class LearnerMenu extends StatelessWidget {
     this.learner,
     this.onProgress,
     this.onSignOut,
+    this.onDeleteAccount,
     this.onSignIn,
     this.onCreateAccount,
     this.onChooseSection,
@@ -50,6 +51,9 @@ class LearnerMenu extends StatelessWidget {
   final Profile? learner;
   final VoidCallback? onProgress, onSignOut, onSignIn, onCreateAccount;
   final VoidCallback? onChooseSection;
+
+  /// Deletes the signed-in account (shown only when it may delete itself).
+  final VoidCallback? onDeleteAccount;
 
   /// Opens a link; tests replace it.
   final Future<void> Function(String url)? openLink;
@@ -249,6 +253,14 @@ class LearnerMenu extends StatelessWidget {
                 icon: Icons.swap_horiz_rounded,
                 label: tr('Individual or School', 'انفرادی یا اسکول'),
                 onTap: () => _then(context, onChooseSection!),
+              ),
+            if (onDeleteAccount != null)
+              _Item(
+                key: const Key('menu-delete-account'),
+                icon: Icons.person_remove_outlined,
+                label: tr('Delete account', 'اکاؤنٹ حذف کریں'),
+                color: const Color(0xFFB4435C),
+                onTap: () => _then(context, onDeleteAccount!),
               ),
             if (onSignOut != null)
               _Item(

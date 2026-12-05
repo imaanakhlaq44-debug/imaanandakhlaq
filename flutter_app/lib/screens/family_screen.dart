@@ -5,6 +5,7 @@ import '../data/learning_journey.dart';
 import '../domain.dart';
 import 'entry_screens.dart' show brandCream;
 import 'journey_preferences_sheet.dart';
+import 'delete_account.dart';
 import 'ui_kit.dart';
 
 /// Colours per child card, cycled, so siblings are easy to tell apart.
@@ -192,6 +193,8 @@ class _FamilyScreenState extends State<FamilyScreen> {
           onAddChild: _claim,
           onChooseSection: widget.onChooseSection,
           onSignOut: _signOut,
+          onDeleteAccount: () =>
+              confirmDeleteAccount(context, widget.repository, family: true),
           onJourneySettings:
               learningJourneyEnabled && repository is FirebaseRepository
               ? (child) => showJourneyPreferences(context, repository.db, child)
@@ -210,6 +213,7 @@ class _FamilyHome extends StatefulWidget {
     required this.onSelect,
     required this.onAddChild,
     required this.onSignOut,
+    this.onDeleteAccount,
     this.onChooseSection,
     this.onJourneySettings,
   });
@@ -217,7 +221,7 @@ class _FamilyHome extends StatefulWidget {
   final List<Profile> children;
   final ValueChanged<Profile> onSelect;
   final VoidCallback onAddChild, onSignOut;
-  final VoidCallback? onChooseSection;
+  final VoidCallback? onChooseSection, onDeleteAccount;
   final ValueChanged<Profile>? onJourneySettings;
   @override
   State<_FamilyHome> createState() => _FamilyHomeState();
@@ -359,6 +363,22 @@ class _FamilyHomeState extends State<_FamilyHome> {
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                   onTap: widget.onChooseSection,
+                ),
+              if (widget.onDeleteAccount != null)
+                ListTile(
+                  key: const Key('family-delete-account'),
+                  leading: const Icon(
+                    Icons.person_remove_outlined,
+                    color: dangerInk,
+                  ),
+                  title: const Text(
+                    'Delete account',
+                    style: TextStyle(
+                      color: dangerInk,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  onTap: widget.onDeleteAccount,
                 ),
               ListTile(
                 key: const Key('family-sign-out'),

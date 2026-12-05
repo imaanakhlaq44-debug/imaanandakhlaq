@@ -84,12 +84,24 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
+  Future<void> _apple() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.repository.signInWithApple();
+    } catch (e) {
+      if (mounted) setState(() => _error = friendlyError(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _forgotPassword() async {
     final typed = _login.text.trim();
-    final school = RegExp(
-      r'^(PAR|TCH)-',
-      caseSensitive: false,
-    ).hasMatch(typed);
+    final school = RegExp(r'^(PAR|TCH)-', caseSensitive: false).hasMatch(typed);
     final sentTo = await showDialog<String>(
       context: context,
       builder: (_) => _ResetDialog(
@@ -292,21 +304,20 @@ class _AuthScreenState extends State<AuthScreen> {
                               child: Container(
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .error
-                                      .withValues(alpha: .07),
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.error.withValues(alpha: .07),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Row(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Icon(
                                       Icons.error_outline_rounded,
                                       size: 20,
-                                      color:
-                                          Theme.of(context).colorScheme.error,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.error,
                                     ),
                                     const SizedBox(width: 8),
                                     Expanded(
@@ -351,6 +362,10 @@ class _AuthScreenState extends State<AuthScreen> {
                         ),
                         if (widget.showGoogle) ...[
                           const OrDivider(),
+                          if (appleSignInAvailable) ...[
+                            AppleButton(onPressed: _busy ? null : _apple),
+                            const SizedBox(height: 12),
+                          ],
                           GoogleButton(onPressed: _busy ? null : _google),
                         ],
                       ],
@@ -426,6 +441,37 @@ class OrDivider extends StatelessWidget {
           child: Text('or', style: TextStyle(color: _muted)),
         ),
         Expanded(child: Divider(color: _fieldLine)),
+      ],
+    ),
+  );
+}
+
+/// Black "Continue with Apple" button, sized like the Google one as Apple's
+/// guidelines ask.
+class AppleButton extends StatelessWidget {
+  const AppleButton({super.key, required this.onPressed});
+  final VoidCallback? onPressed;
+  @override
+  Widget build(BuildContext context) => FilledButton(
+    key: const Key('apple-sign-in'),
+    onPressed: onPressed,
+    style: FilledButton.styleFrom(
+      minimumSize: const Size.fromHeight(52),
+      backgroundColor: Colors.black,
+      foregroundColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    child: const Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.apple, size: 24),
+        SizedBox(width: 10),
+        Flexible(
+          child: Text(
+            'Continue with Apple',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          ),
+        ),
       ],
     ),
   );

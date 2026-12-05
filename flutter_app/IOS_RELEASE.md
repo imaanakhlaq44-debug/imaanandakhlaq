@@ -7,18 +7,23 @@ Mac build service (Codemagic, GitHub Actions macOS runner) is required.
 
 ## A. Code changes Apple review will require
 
-1. **Delete my account inside the app** (App Review 5.1.1(v)). Anyone who
-   can register in the app must be able to delete that account from inside
-   the app. Today only school/super admins can delete families
-   (`deleteFamilyAccounts`) and teachers (`deleteTeacherAccount`). Needed:
-   a callable that deletes the caller's own Auth user and Firestore data,
-   plus a "Delete account" item in the learner/parent menu with a confirm
-   step.
-2. **Sign in with Apple** (App Review 4.8). The app offers Google sign-in,
-   so it must also offer Sign in with Apple (or an equivalent private
-   login). Needed: `sign_in_with_apple` (or Firebase Auth's Apple provider),
-   the Apple provider enabled in Firebase Auth, and the "Sign in with
-   Apple" capability on the Runner target.
+1. **Delete my account inside the app** (App Review 5.1.1(v)). DONE in
+   code: `deleteMyAccount` callable (`functions/account-deletion.js`) and a
+   "Delete account" item in the Individual side menu and on the family
+   home, confirmed by typing DELETE. Individuals lose all their data; a
+   parent login is removed and the children stay with their school.
+   School-managed logins are told to ask their school.
+   **Still to do:** deploy it
+   (`firebase deploy --only functions:deleteMyAccount`). Google Play also
+   asks for a web page where people can request deletion; add that link in
+   Play Console → App content → Data safety.
+2. **Sign in with Apple** (App Review 4.8). DONE in code: "Continue with
+   Apple" on the iPhone sign-in and signup screens (Firebase Auth's
+   `AppleAuthProvider`, no extra package), and the capability in
+   `ios/Runner/Runner.entitlements`.
+   **Still to do:** Firebase console → Authentication → Sign-in method →
+   enable Apple; Apple Developer → Identifiers → `com.imaanakhlaq` → tick
+   "Sign in with Apple".
 3. **No purchases on iOS yet.** Billing only runs on Android
    (`entitlement.dart`) and courses are free (`coursesFree = true`), so the
    first iOS release has no paywall. If subscriptions are switched on later,

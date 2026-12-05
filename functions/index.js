@@ -3502,3 +3502,7 @@ exports.saveLearnerActivity = onCall({ cors: true }, makeSaveActivity({ db, Http
 // Google Play subscription check for the Individual section (see play-billing.js).
 const { makeVerifyPlaySubscription } = require('./play-billing');
 exports.verifyPlaySubscription = onCall({ cors: true, maxInstances: 10 }, makeVerifyPlaySubscription({ db, HttpsError }));
+
+// A person deleting their own (individual or family) account in the app.
+const { makeDeleteMyAccount } = require('./account-deletion');
+exports.deleteMyAccount = onCall({ cors: true, timeoutSeconds: 120, maxInstances: 10 }, makeDeleteMyAccount({ db, auth: getAuth(), FieldValue, HttpsError }));

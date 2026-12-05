@@ -17,6 +17,7 @@ import 'journey_screen.dart';
 import 'journey_home_preview.dart';
 import 'learner_menu.dart';
 import 'welcome_screen.dart' show BrandWordmark;
+import 'delete_account.dart';
 import 'ui_kit.dart';
 
 class LearnerShell extends StatefulWidget {
@@ -124,6 +125,14 @@ class _LearnerShellState extends State<LearnerShell> {
               onProgress: () => _select(4),
               onChooseSection: widget.onChooseSection,
               onSignOut: _signOut,
+              // Only a real Individual login deletes itself here. An
+              // Individual space belongs to a school login, which its
+              // school removes.
+              onDeleteAccount:
+                  widget.account.role == AccountRole.individual &&
+                      !widget.account.individualSpace
+                  ? () => confirmDeleteAccount(context, widget.repository)
+                  : null,
             ),
       appBar: _tab < 2
           ? null
