@@ -79,16 +79,17 @@ jobs:
 
       - name: Certificate and profile
         run: |
+          # The key lives only in this run's temp folder; it is never put in
+          # the job environment, so it cannot appear in the log.
           openssl genrsa -out "$RUNNER_TEMP/cert.key" 2048 2>/dev/null
-          {
-            echo "CERTIFICATE_PRIVATE_KEY<<KEY_EOF"
-            cat "$RUNNER_TEMP/cert.key"
-            echo "KEY_EOF"
-          } >> "$GITHUB_ENV"
           export CERTIFICATE_PRIVATE_KEY="$(cat "$RUNNER_TEMP/cert.key")"
           keychain initialize
-          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create | tee "$RUNNER_TEMP/signing.log"
           keychain add-certificates
+          # Remember only the certificate this run created, by its ID.
+          grep -oE 'Created Signing Certificate [A-Z0-9]{10}' "$RUNNER_TEMP/signing.log" \
+            | head -1 | awk '{print $4}' > "$RUNNER_TEMP/created-cert-id"
+          echo "Created certificate: $(cat "$RUNNER_TEMP/created-cert-id")"
 
       - name: Flutter packages
         run: |
@@ -118,12 +119,16 @@ jobs:
       - name: Upload to TestFlight
         run: app-store-connect publish --path "$(ls build/ios/ipa/*.ipa | head -1)"
 
-      - name: Revoke this run's certificate
+      - name: Revoke only the certificate this run created
         if: always()
         continue-on-error: true
         run: |
-          [ -n "$CERTIFICATE_PRIVATE_KEY" ] || exit 0
-          ids=$(app-store-connect certificates list --certificate-key "@env:CERTIFICATE_PRIVATE_KEY" --json 2>/dev/null \
-            | python3 -c 'import json,sys; print(" ".join(c["id"] for c in json.load(sys.stdin)))' 2>/dev/null || true)
-          for id in $ids; do app-store-connect certificates delete "$id" || true; done
+          # Delete exactly one certificate: the one this run created. Never
+          # list-and-delete; that removed the team's other certificates once.
+          id=$(cat "$RUNNER_TEMP/created-cert-id" 2>/dev/null || true)
+          if echo "$id" | grep -Eq '^[A-Z0-9]{10}$'; then
+            app-store-connect certificates delete "$id"
+          else
+            echo "No certificate was created by this run; nothing to revoke."
+          fi
           rm -f "$RUNNER_TEMP/cert.key" ios/Runner/GoogleService-Info.plist
