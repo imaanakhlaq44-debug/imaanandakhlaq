@@ -12,6 +12,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// the app.
 const individualSubscriptionId = 'imaan_individual';
 
+/// Whether this platform may show subscription prompts. The iPhone app has
+/// no App Store in-app purchase yet, and App Review rejects an app that
+/// locks content behind a purchase made elsewhere (guidelines 3.1.1 and
+/// 3.1.3). So on iOS only the free content is shown, with no subscribe
+/// text, buttons or Google Play links. Tests may override it.
+bool? debugSubscriptionsOffered;
+bool get subscriptionsOffered =>
+    debugSubscriptionsOffered ??
+    (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS);
+
 /// One plan the learner can buy, as shown on the paywall.
 @immutable
 class PlanOffer {

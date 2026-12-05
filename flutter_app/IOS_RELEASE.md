@@ -23,17 +23,14 @@ Mac build service (Codemagic, GitHub Actions macOS runner) is required.
    `ios/Runner/Runner.entitlements`.
    Apple is enabled in Firebase Authentication, and the App ID
    `com.imaanakhlaq` is registered with Sign in with Apple (5 Dec 2026).
-3. **Journey paywall on iPhone (BLOCKER, owner decision).** Courses are
-   free (`coursesFree = true`), but the Learning Journey locks levels after
-   `_lastOpenLevel` unless `Entitlement.active` (`journey_screen.dart`), and
-   the paywall tells iPhone users "Subscriptions are bought in the Android
-   app from Google Play" (`paywall.dart`). App Review rejects that
-   (guidelines 3.1.1 and 3.1.3). Before submitting, pick one:
-   a) open every Journey level on iOS; or
-   b) on iOS show only the free levels with no subscribe text or buttons; or
-   c) add App Store in-app purchase (StoreKit) products with server
-   verification, like `verifyPlaySubscription`.
-   Never show a Google Play price or an outside payment link on iPhone.
+3. **Journey paywall on iPhone.** DONE (5 Dec 2026, option b): with
+   `subscriptionsOffered` false on iOS (`entitlement.dart`), the Journey
+   shows only the free levels 1–50, with no subscribe text, unlock button,
+   "Manage subscription" item or Google Play link; "Rate us" points to the
+   App Store. A server-verified Android subscriber who signs in on iPhone
+   still sees every level. To sell on iPhone later, add App Store in-app
+   purchase (StoreKit) with server verification and turn the prompts back
+   on for iOS.
 
 ## B. Accounts and console setup (owner does these)
 

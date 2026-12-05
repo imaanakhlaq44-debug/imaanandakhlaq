@@ -111,8 +111,12 @@ class _JourneyScreenState extends State<JourneyScreen> {
   JourneyLane? _previewLane;
   JourneyLane? get _lane => _preferences.lane ?? _previewLane;
   bool get _parentLed => _lane == JourneyLane.parentLed;
-  List<JourneyLevel> get _eligible =>
-      _lane?.eligibleLevels(_catalogue) ?? _catalogue;
+  List<JourneyLevel> get _eligible {
+    final levels = _lane?.eligibleLevels(_catalogue) ?? _catalogue;
+    // Where nothing can be bought (iPhone), only the free levels exist.
+    if (subscriptionsOffered || _entitlement.active) return levels;
+    return levels.where((l) => l.number <= _lastOpenLevel).toList();
+  }
 
   bool _hasAccess(JourneyLevel level) =>
       level.number <= _lastOpenLevel || _entitlement.active;
@@ -394,7 +398,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
       ),
       const SizedBox(height: 12),
       Text(
-        _entitlement.active
+        _entitlement.active || !subscriptionsOffered
             ? tr(
                 'All levels are open. Complete them in order to save progress.',
                 'تمام لیول کھلے ہیں۔ پیش رفت محفوظ کرنے کے لیے انہیں ترتیب سے مکمل کریں۔',
@@ -404,7 +408,8 @@ class _JourneyScreenState extends State<JourneyScreen> {
                 'لیول 1–$_lastOpenLevel مفت ہیں۔ باقی لیول سبسکرپشن سے کھولیں۔',
               ),
       ),
-      if (!_entitlement.active &&
+      if (subscriptionsOffered &&
+          !_entitlement.active &&
           (catalogue.lastOrNull?.number ?? 0) > _lastOpenLevel)
         Align(
           alignment: AlignmentDirectional.centerStart,

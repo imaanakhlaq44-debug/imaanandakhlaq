@@ -19,8 +19,12 @@ class MenuLinks {
   /// The old app's "Contact Us" WhatsApp (About and FAQ pages).
   static const whatsapp = 'https://wa.me/923335756028';
   static const email = 'mailto:contact@imaanakhlaq.org';
-  static const store =
+  static const playStore =
       'https://play.google.com/store/apps/details?id=com.imaanakhlaq';
+  static const appStore = 'https://apps.apple.com/app/id6843332442';
+
+  /// The listing of the store this copy of the app came from.
+  static String get store => subscriptionsOffered ? playStore : appStore;
   static const subscriptions =
       'https://play.google.com/store/account/subscriptions'
       '?package=com.imaanakhlaq';
@@ -168,7 +172,9 @@ class LearnerMenu extends StatelessWidget {
               value: VoiceGuide.instance.on,
               onChanged: (_) => VoiceGuide.instance.toggle(),
             ),
-            if (learner != null && Entitlement.instance.active)
+            if (learner != null &&
+                subscriptionsOffered &&
+                Entitlement.instance.active)
               _Item(
                 key: const Key('menu-manage-plan'),
                 icon: Icons.credit_card_outlined,
@@ -231,7 +237,9 @@ class LearnerMenu extends StatelessWidget {
             _Item(
               key: const Key('menu-rate'),
               icon: Icons.star_outline_rounded,
-              label: tr('Rate us on Google Play', 'گوگل پلے پر ریٹ کریں'),
+              label: subscriptionsOffered
+                  ? tr('Rate us on Google Play', 'گوگل پلے پر ریٹ کریں')
+                  : tr('Rate us on the App Store', 'ایپ اسٹور پر ریٹ کریں'),
               onTap: () => _open(context, MenuLinks.store),
             ),
             _Section(tr('Account', 'اکاؤنٹ')),

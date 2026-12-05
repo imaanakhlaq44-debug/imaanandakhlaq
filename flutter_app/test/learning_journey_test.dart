@@ -476,4 +476,40 @@ void main() {
       }
     },
   );
+
+  testWidgets('iPhone shows only the free levels with no subscribe prompts', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    debugSubscriptionsOffered = false;
+    addTearDown(() => debugSubscriptionsOffered = null);
+    final catalogue = (await tester.runAsync(loadJourneyPreview))!;
+    final previousEntitlement = Entitlement.instance;
+    final entitlement = Entitlement(backend: FakeBilling(), persist: false);
+    Entitlement.instance = entitlement;
+    addTearDown(() => Entitlement.instance = previousEntitlement);
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: JourneyScreen(
+            store: _JourneyMemoryStore(const JourneyRecord()),
+            now: () => DateTime.utc(2026, 12, 5),
+            loadCatalogue: () async => catalogue,
+          ),
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      await tester.pump();
+    });
+    await tester.pumpAndSettle();
+
+    expect(find.text('0 of 50 levels complete'), findsOneWidget);
+    expect(find.byKey(const Key('journey-unlock-levels')), findsNothing);
+    expect(find.textContaining('Subscribe'), findsNothing);
+    expect(find.byKey(const ValueKey('journey-stop-51')), findsNothing);
+    expect(find.text('Locked'), findsNothing);
+  });
 }
