@@ -1,8 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../app_theme.dart';
+import '../billing/entitlement.dart';
+import '../billing/paywall.dart';
 import '../courses/course_journey.dart';
 import '../courses/quran/quran_text.dart';
 import '../courses/quran/recitation_view.dart';
@@ -18,6 +21,7 @@ import 'ui_kit.dart';
 const _green = Color(0xFF145D4A);
 const _cream = Color(0xFFFFF8F2);
 const _trailGreen = Color(0xFFEAF1DA);
+const _lastOpenLevel = 50;
 
 enum _JourneyStep {
   stations,
@@ -75,6 +79,7 @@ class JourneyScreen extends StatefulWidget {
 }
 
 class _JourneyScreenState extends State<JourneyScreen> {
+  late final Entitlement _entitlement;
   late Future<List<JourneyLevel>> _loading;
   JourneyRecord _record = const JourneyRecord();
   JourneyLevel? _level;
@@ -109,10 +114,26 @@ class _JourneyScreenState extends State<JourneyScreen> {
   List<JourneyLevel> get _eligible =>
       _lane?.eligibleLevels(_catalogue) ?? _catalogue;
 
+  bool _hasAccess(JourneyLevel level) =>
+      level.number <= _lastOpenLevel || _entitlement.active;
+
+  JourneyLevel? _nextMission(List<JourneyLevel> catalogue, DateTime now) =>
+      _record.next(catalogue.where(_hasAccess).toList(), now);
+
   @override
   void initState() {
     super.initState();
+    _entitlement = Entitlement.instance;
+    unawaited(_entitlement.start());
+    _entitlement.addListener(_refreshAccess);
     _loading = _load();
+  }
+
+  void _refreshAccess() {
+    setState(() {
+      final level = _level;
+      if (level != null && !_hasAccess(level)) _level = null;
+    });
   }
 
   Future<List<JourneyLevel>> _load() async {
@@ -134,7 +155,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
       setState(() {
         _record = progress;
         _catalogue = catalogue;
-        final next = progress.next(_eligible, widget.now());
+        final next = _nextMission(_eligible, widget.now());
         _mapPage = next == null ? 0 : _eligible.indexOf(next) ~/ _pageSize;
       });
     }
@@ -143,11 +164,13 @@ class _JourneyScreenState extends State<JourneyScreen> {
 
   @override
   void dispose() {
+    _entitlement.removeListener(_refreshAccess);
     _sessionTimer?.cancel();
     super.dispose();
   }
 
   void _show(JourneyLevel level, {bool practiceOnly = false}) {
+    if (!_hasAccess(level)) return;
     _level = level;
     _briefing = true;
     _practiceOnly = practiceOnly;
@@ -241,6 +264,34 @@ class _JourneyScreenState extends State<JourneyScreen> {
             ),
         ],
       ),
+      bottomNavigationBar:
+          !kIsWeb && _level != null && _briefing && !_timeReached
+          ? FutureBuilder<List<JourneyLesson>>(
+              future: _lesson,
+              initialData: _loadedStations,
+              builder: (context, snapshot) => snapshot.hasData
+                  ? DecoratedBox(
+                      decoration: const BoxDecoration(
+                        color: _cream,
+                        border: Border(
+                          top: BorderSide(color: Color(0xFFE8D5C9)),
+                        ),
+                      ),
+                      child: SafeArea(
+                        top: false,
+                        minimum: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                        child: Align(
+                          heightFactor: 1,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 570),
+                            child: _startMissionButton(),
+                          ),
+                        ),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            )
+          : null,
       body: _timeReached && !_saving
           ? MessageView(
               title: tr('Time for a break', 'وقفے کا وقت'),
@@ -307,7 +358,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
 
   List<Widget> _map(List<JourneyLevel> catalogue) {
     final now = widget.now();
-    final next = _record.next(catalogue, now);
+    final next = _nextMission(catalogue, now);
     final done = catalogue
         .where((l) => _record.levels.containsKey(l.id))
         .length;
@@ -343,11 +394,27 @@ class _JourneyScreenState extends State<JourneyScreen> {
       ),
       const SizedBox(height: 12),
       Text(
-        tr(
-          'Try any of the ${catalogue.length} levels. Complete them in order to save progress.',
-          '${catalogue.length} میں سے کوئی لیول آزمائیں۔ پیش رفت محفوظ کرنے کے لیے اسباق ترتیب سے مکمل کریں۔',
-        ),
+        _entitlement.active
+            ? tr(
+                'All levels are open. Complete them in order to save progress.',
+                'تمام لیول کھلے ہیں۔ پیش رفت محفوظ کرنے کے لیے انہیں ترتیب سے مکمل کریں۔',
+              )
+            : tr(
+                'Levels 1–$_lastOpenLevel are free. Subscribe to unlock the rest.',
+                'لیول 1–$_lastOpenLevel مفت ہیں۔ باقی لیول سبسکرپشن سے کھولیں۔',
+              ),
       ),
+      if (!_entitlement.active &&
+          (catalogue.lastOrNull?.number ?? 0) > _lastOpenLevel)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            key: const Key('journey-unlock-levels'),
+            onPressed: _saving ? null : _openPremium,
+            icon: const Icon(Icons.lock_open_rounded),
+            label: Text(tr('Unlock more levels', 'مزید لیول کھولیں')),
+          ),
+        ),
       if (learningJourneyPreview &&
           !learningJourneyRelease &&
           _accountStore == null)
@@ -462,8 +529,11 @@ class _JourneyScreenState extends State<JourneyScreen> {
     JourneyLevel level,
     DateTime now,
   ) {
-    final unlocked = _record.unlocked(catalogue, level);
-    final status = _record.due(level, now)
+    final locked = !_hasAccess(level);
+    final unlocked = !locked && _record.unlocked(catalogue, level);
+    final status = locked
+        ? AmanpurStopStatus.locked
+        : _record.due(level, now)
         ? AmanpurStopStatus.review
         : _record.levels.containsKey(level.id)
         ? AmanpurStopStatus.complete
@@ -481,12 +551,27 @@ class _JourneyScreenState extends State<JourneyScreen> {
         AmanpurStopStatus.complete => tr('Completed', 'مکمل'),
         AmanpurStopStatus.next => tr('Ready to start', 'شروع کریں'),
         AmanpurStopStatus.practice => tr('Try a practice run', 'مشق آزمائیں'),
+        AmanpurStopStatus.locked => tr('Locked', 'مقفل'),
       },
       checkpoint: level.checkpoint,
       checkpointLabel: tr('Checkpoint', 'جائزہ'),
       onTap: _saving
           ? null
+          : locked
+          ? () => _openPremium(level)
           : () => setState(() => _show(level, practiceOnly: !unlocked)),
+    );
+  }
+
+  Future<void> _openPremium([JourneyLevel? level]) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => const PaywallScreen(forLearningJourney: true),
+      ),
+    );
+    if (!mounted || level == null || !_hasAccess(level)) return;
+    setState(
+      () => _show(level, practiceOnly: !_record.unlocked(_eligible, level)),
     );
   }
 
@@ -534,7 +619,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
   }
 
   List<Widget> _completion(List<JourneyLevel> catalogue) {
-    final next = _record.next(catalogue, widget.now());
+    final next = _nextMission(catalogue, widget.now());
     return [
       Center(
         child: CircleAvatar(
@@ -596,136 +681,135 @@ class _JourneyScreenState extends State<JourneyScreen> {
     _ => level.title,
   };
 
-  Widget _missionBriefing(JourneyLevel level) =>
-      FutureBuilder<List<JourneyLesson>>(
-        future: _lesson,
-        initialData: _loadedStations,
-        builder: (context, snapshot) {
-          final lessons = snapshot.data;
-          final cards = lessons == null
-              ? const <(String, String)>[]
-              : _briefingCards(level, lessons);
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Card(
-                key: const Key('journey-mission-briefing'),
-                margin: EdgeInsets.zero,
-                color: Colors.white,
-                elevation: 0,
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    CourseScene(
-                      world: _journeyWorld(level),
-                      height: 104,
-                      guide: true,
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _reviewing
-                                ? tr(
-                                    'Review mission · ${level.number}',
-                                    'دہرائی کا مشن · ${level.number}',
-                                  )
-                                : _practiceOnly
-                                ? tr(
-                                    'Practice mission · ${level.number}',
-                                    'مشق کا مشن · ${level.number}',
-                                  )
-                                : tr(
-                                    'Mission ${level.number}',
-                                    'مشن ${level.number}',
-                                  ),
-                            style: const TextStyle(
-                              color: journeyPink,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            _levelTitle(level),
-                            style: displayStyle(28, color: journeyNavy),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            [
-                              if (level.checkpoint) tr('Checkpoint', 'جائزہ'),
-                              level.brief['session']!,
-                            ].join(' · '),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+  Widget _missionBriefing(
+    JourneyLevel level,
+  ) => FutureBuilder<List<JourneyLesson>>(
+    future: _lesson,
+    initialData: _loadedStations,
+    builder: (context, snapshot) {
+      final lessons = snapshot.data;
+      final cards = lessons == null
+          ? const <(String, String)>[]
+          : _briefingCards(level, lessons);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Card(
+            key: const Key('journey-mission-briefing'),
+            margin: EdgeInsets.zero,
+            color: Colors.white,
+            elevation: 0,
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                CourseScene(
+                  world: _journeyWorld(level),
+                  height: 104,
+                  guide: true,
                 ),
-              ),
-              const SizedBox(height: 16),
-              if (snapshot.hasError) ...[
-                Text(tr('Could not load this lesson.', 'یہ سبق نہیں کھل سکا۔')),
-                OutlinedButton(
-                  onPressed: () => setState(() => _loadStations(level)),
-                  child: Text(tr('Try again', 'دوبارہ کوشش کریں')),
-                ),
-              ] else if (lessons == null)
-                const LinearProgressIndicator()
-              else ...[
-                if (!_reviewing &&
-                    level.number != 1000 &&
-                    !lessons.first.revealAnswer &&
-                    lessons.first.choices.length > 1) ...[
-                  _MissionWarmup(
-                    key: ValueKey(level.id),
-                    lesson: lessons.first,
-                    parentLed: _parentLed,
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                ExpansionTile(
-                  tilePadding: EdgeInsets.zero,
-                  title: Text(
-                    tr('Mission route', 'مشن کا راستہ'),
-                    style: displayStyle(19, color: journeyNavy),
-                  ),
-                  children: [
-                    for (final (index, (title, detail)) in cards.indexed)
-                      JourneyStop(
-                        number: index + 1,
-                        first: index == 0,
-                        last: index == cards.length - 1,
-                        child: ListTile(
-                          title: Text(title),
-                          subtitle: Text(detail),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _reviewing
+                            ? tr(
+                                'Review mission · ${level.number}',
+                                'دہرائی کا مشن · ${level.number}',
+                              )
+                            : _practiceOnly
+                            ? tr(
+                                'Practice mission · ${level.number}',
+                                'مشق کا مشن · ${level.number}',
+                              )
+                            : tr(
+                                'Mission ${level.number}',
+                                'مشن ${level.number}',
+                              ),
+                        style: const TextStyle(
+                          color: journeyPink,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                FilledButton.icon(
-                  key: const Key('journey-start-mission'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: journeyPink,
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(48, 54),
-                  ),
-                  onPressed: () => setState(() => _briefing = false),
-                  icon: const Icon(Icons.play_arrow_rounded),
-                  label: Text(
-                    _reviewing
-                        ? tr('Start review', 'دہرائی شروع کریں')
-                        : tr('Start mission', 'مشن شروع کریں'),
+                      const SizedBox(height: 4),
+                      Text(
+                        _levelTitle(level),
+                        style: displayStyle(28, color: journeyNavy),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        [
+                          if (level.checkpoint) tr('Checkpoint', 'جائزہ'),
+                          level.brief['session']!,
+                        ].join(' · '),
+                      ),
+                    ],
                   ),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (snapshot.hasError) ...[
+            Text(tr('Could not load this lesson.', 'یہ سبق نہیں کھل سکا۔')),
+            OutlinedButton(
+              onPressed: () => setState(() => _loadStations(level)),
+              child: Text(tr('Try again', 'دوبارہ کوشش کریں')),
+            ),
+          ] else if (lessons == null)
+            const LinearProgressIndicator()
+          else ...[
+            if (!_reviewing &&
+                level.number != 1000 &&
+                !lessons.first.revealAnswer &&
+                lessons.first.choices.length > 1) ...[
+              _MissionWarmup(
+                key: ValueKey(level.id),
+                lesson: lessons.first,
+                parentLed: _parentLed,
+              ),
+              const SizedBox(height: 12),
             ],
-          );
-        },
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: Text(
+                tr('Mission route', 'مشن کا راستہ'),
+                style: displayStyle(19, color: journeyNavy),
+              ),
+              children: [
+                for (final (index, (title, detail)) in cards.indexed)
+                  JourneyStop(
+                    number: index + 1,
+                    first: index == 0,
+                    last: index == cards.length - 1,
+                    child: ListTile(title: Text(title), subtitle: Text(detail)),
+                  ),
+              ],
+            ),
+            if (kIsWeb) ...[const SizedBox(height: 10), _startMissionButton()],
+          ],
+        ],
       );
+    },
+  );
+
+  Widget _startMissionButton() => FilledButton.icon(
+    key: const Key('journey-start-mission'),
+    style: FilledButton.styleFrom(
+      backgroundColor: journeyPink,
+      foregroundColor: Colors.white,
+      minimumSize: const Size(double.infinity, 54),
+    ),
+    onPressed: () => setState(() => _briefing = false),
+    icon: const Icon(Icons.play_arrow_rounded),
+    label: Text(
+      _reviewing
+          ? tr('Start review', 'دہرائی شروع کریں')
+          : tr('Start mission', 'مشن شروع کریں'),
+    ),
+  );
 
   List<(String, String)> _briefingCards(
     JourneyLevel level,
@@ -1695,7 +1779,14 @@ class _MissionWarmupState extends State<_MissionWarmup> {
                             ),
                           ),
                           const SizedBox(width: 10),
-                          Expanded(child: Text(option)),
+                          Expanded(
+                            child: Text(
+                              option,
+                              style: const TextStyle(
+                                fontFamilyFallback: ['NotoNaskhArabic'],
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),

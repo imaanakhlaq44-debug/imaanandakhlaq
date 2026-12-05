@@ -1,4 +1,5 @@
 import '../../billing/lock_badge.dart';
+import '../course_journey.dart';
 import '../../billing/paywall.dart';
 import '../../screens/story_cards.dart';
 import '../../audio/voice.dart';
@@ -100,6 +101,10 @@ class _TafsirCourseScreenState extends State<TafsirCourseScreen> {
     final worlds = _worlds;
     final all = worlds?.expand((w) => w.missions).toList() ?? const [];
     final done = _state.explored(all);
+    final next = worlds?.firstWhere(
+      (w) => _state.explored(w.missions) < w.missions.length,
+      orElse: () => worlds.first,
+    );
     return Scaffold(
       key: const Key('tafsir-course'),
       appBar: AppBar(title: const Text('Tafsir Through Stories')),
@@ -122,18 +127,16 @@ class _TafsirCourseScreenState extends State<TafsirCourseScreen> {
                   children: [
                     Reveal(
                       index: 0,
-                      child: _Hero(
-                        eyebrow: 'QUR’ANIC TAFSIR THROUGH STORIES',
-                        title: 'Stories that open\nthe Qur’an',
+                      child: CourseJourneyHeader(
+                        world: JourneyWorld.tafsir,
+                        title: 'Tafsir Through Stories',
                         progress: '$done of ${all.length} missions explored',
                         value: all.isEmpty ? 0 : done / all.length,
                         progressKey: const Key('tafsir-progress-count'),
+                        detail: 'Story · Ayah · Understand · Decide · Act',
+                        action: next == null ? null : 'Explore the next world',
+                        onAction: next == null ? null : () => _open(next),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Meet Imaan & Akhlaq in a story, read the ayah, learn what it means, choose wisely and try one small action.',
-                      style: TextStyle(color: mutedInk, height: 1.5),
                     ),
                     const SizedBox(height: 16),
                     for (var i = 0; i < worlds.length; i++)
@@ -183,65 +186,6 @@ class _TafsirCourseScreenState extends State<TafsirCourseScreen> {
       ),
     );
   }
-}
-
-class _Hero extends StatelessWidget {
-  const _Hero({
-    required this.eyebrow,
-    required this.title,
-    required this.progress,
-    required this.value,
-    required this.progressKey,
-  });
-  final String eyebrow, title, progress;
-  final double value;
-  final Key progressKey;
-  @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(22),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(24),
-      gradient: LinearGradient(
-        colors: [brandNavy, Color.lerp(brandNavy, tafsirAccent, .55)!],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          eyebrow,
-          style: const TextStyle(
-            color: Color(0xFFCFE3FA),
-            fontSize: 12,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1,
-          ),
-        ),
-        const SizedBox(height: 10),
-        Text(title, style: displayStyle(28, color: Colors.white, height: 1.12)),
-        const SizedBox(height: 16),
-        Text(
-          progress,
-          key: progressKey,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 10),
-        LinearProgressIndicator(
-          value: value,
-          minHeight: 6,
-          borderRadius: BorderRadius.circular(8),
-          backgroundColor: Colors.white.withValues(alpha: .22),
-          color: Colors.white,
-        ),
-      ],
-    ),
-  );
 }
 
 class _WorldCard extends StatelessWidget {
@@ -387,6 +331,9 @@ class _TafsirWorldScreenState extends State<TafsirWorldScreen> {
     final w = widget.world;
     final state = widget.state;
     final done = state.explored(w.missions);
+    final next = w.missions.indexWhere(
+      (m) => !(state.progress[m.id]?.explored ?? false),
+    );
     return Scaffold(
       key: const Key('tafsir-world-screen'),
       appBar: AppBar(title: Text('World ${w.number}')),
@@ -398,8 +345,10 @@ class _TafsirWorldScreenState extends State<TafsirWorldScreen> {
             children: [
               Reveal(
                 index: 0,
-                child: _Hero(
-                  eyebrow: 'WORLD ${w.number}',
+                child: CourseJourneyHeader(
+                  world: JourneyWorld.tafsir,
+                  action: next < 0 ? null : 'Play the next mission',
+                  onAction: next < 0 ? null : () => _open(w.missions[next]),
                   title: w.title,
                   progress: '$done of ${w.missions.length} missions explored',
                   value: done / w.missions.length,
@@ -407,15 +356,22 @@ class _TafsirWorldScreenState extends State<TafsirWorldScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              for (var i = 0; i < w.missions.length; i++)
+              for (final (i, mission) in w.missions.indexed)
                 Reveal(
                   index: i + 1,
-                  child: LockCorner(
-                    free: w.number == 1 && i == 0,
-                    child: _MissionTile(
-                      mission: w.missions[i],
-                      progress: state.progress[w.missions[i].id],
-                      onTap: () => _open(w.missions[i]),
+                  child: JourneyStop(
+                    number: i + 1,
+                    first: i == 0,
+                    last: i == w.missions.length - 1,
+                    completed: state.progress[mission.id]?.explored ?? false,
+                    current: i == next,
+                    child: LockCorner(
+                      free: w.number == 1 && i == 0,
+                      child: _MissionTile(
+                        mission: mission,
+                        progress: state.progress[mission.id],
+                        onTap: () => _open(mission),
+                      ),
                     ),
                   ),
                 ),
@@ -685,12 +641,7 @@ class _TafsirMissionScreenState extends State<TafsirMissionScreen> {
                     ],
                   ),
                 ),
-                LinearProgressIndicator(
-                  value: (_progress.step + 1) / 5,
-                  minHeight: 3,
-                  color: tafsirAccent,
-                  backgroundColor: const Color(0xFFE5E9F0),
-                ),
+                MissionSteps(step: _progress.step, count: 5),
               ],
               Expanded(
                 child: ListView(

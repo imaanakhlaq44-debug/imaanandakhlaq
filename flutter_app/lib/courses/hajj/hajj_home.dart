@@ -1,4 +1,5 @@
 import '../../billing/lock_badge.dart';
+import '../course_journey.dart';
 import '../../billing/paywall.dart';
 import 'package:flutter/material.dart';
 import '../../app_theme.dart';
@@ -91,11 +92,31 @@ class _HajjCourseScreenState extends State<HajjCourseScreen> {
   Widget _home(BuildContext context, HajjController c) {
     final course = c.course;
     final p = c.progress;
+    final next = course.adventures.firstWhere(
+      (a) => a.worldIds
+          .expand((id) => course.world(id).missionIds)
+          .any((id) => !p.mission(id).learned),
+      orElse: () => course.adventures.first,
+    );
     var i = 0;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
       children: [
-        Reveal(index: i++, child: _hero(p)),
+        Reveal(
+          index: i++,
+          child: CourseJourneyHeader(
+            world: JourneyWorld.hajj,
+            title: 'Safar al-Haramayn',
+            progress:
+                '${p.learnedCount} of ${course.missions.length} missions explored',
+            progressKey: const Key('hajj-progress-count'),
+            value: p.learnedCount / course.missions.length,
+            detail: 'Next route · ${next.title}',
+            action: 'Explore the route',
+            onAction: () =>
+                _push(context, AdventureScreen(c: c, adventure: next)),
+          ),
+        ),
         const SizedBox(height: 18),
         Reveal(index: i++, child: _ageCard(c)),
         const SizedBox(height: 22),
@@ -163,46 +184,6 @@ class _HajjCourseScreenState extends State<HajjCourseScreen> {
       ],
     );
   }
-
-  Widget _hero(HajjProgress p) => Container(
-    padding: const EdgeInsets.all(22),
-    decoration: BoxDecoration(
-      gradient: const LinearGradient(
-        colors: [brandNavy, Color(0xFF1C4D4A)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      borderRadius: BorderRadius.circular(26),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const HajjEyebrow('Safar al-Haramayn', color: Color(0xFFBFE8D2)),
-        const SizedBox(height: 8),
-        Text(
-          'Learn the journey.\nLove the Sunnah.\nLive the lessons.',
-          style: displayStyle(26, color: Colors.white, height: 1.15),
-        ),
-        const SizedBox(height: 14),
-        Text(
-          '${p.learnedCount} of 72 missions explored',
-          key: const Key('hajj-progress-count'),
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 8),
-        LinearProgressIndicator(
-          value: p.learnedCount / 72,
-          minHeight: 6,
-          borderRadius: BorderRadius.circular(8),
-          backgroundColor: const Color(0xFF3E5C72),
-          color: const Color(0xFF7FD4A6),
-        ),
-      ],
-    ),
-  );
 
   Widget _ageCard(HajjController c) {
     final ages = c.course.maps('ages');
@@ -405,7 +386,19 @@ class AdventureScreen extends StatelessWidget {
           style: const TextStyle(color: mutedInk, height: 1.45),
         ),
         const SizedBox(height: 6),
-        for (final id in world.missionIds) _missionTile(context, id),
+        for (final (i, id) in world.missionIds.indexed)
+          JourneyStop(
+            number: i + 1,
+            first: i == 0,
+            last: i == world.missionIds.length - 1,
+            completed: c.progress.mission(id).learned,
+            current:
+                i ==
+                world.missionIds.indexWhere(
+                  (id) => !c.progress.mission(id).learned,
+                ),
+            child: _missionTile(context, id),
+          ),
       ],
     ),
   );

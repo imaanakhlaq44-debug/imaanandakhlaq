@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:imaan_akhlaq/billing/entitlement.dart';
 import 'package:imaan_akhlaq/courses/duas/duas_data.dart';
 import 'package:imaan_akhlaq/courses/quran/quran_text.dart';
 import 'package:imaan_akhlaq/data/journey_lessons.dart';
@@ -300,6 +301,10 @@ void main() {
   testWidgets(
     'Level 2 supports recitation matching, correct order and saving',
     (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final preparation = await tester.runAsync(() async {
         final catalogue = await loadJourneyPreview();
         return (catalogue, await JourneyLesson.load(catalogue[1]));
@@ -311,6 +316,10 @@ void main() {
       final store = _JourneyMemoryStore(
         const JourneyRecord().finish(first, now),
       );
+      final previousEntitlement = Entitlement.instance;
+      final entitlement = Entitlement(backend: FakeBilling(), persist: false);
+      Entitlement.instance = entitlement;
+      addTearDown(() => Entitlement.instance = previousEntitlement);
       final players = <SilentAyahAudio>[];
       final originalPlayer = AyahAudio.create;
       AyahAudio.create = () {
@@ -346,10 +355,27 @@ void main() {
       expect(find.text('1 of 1000 levels complete'), findsOneWidget);
       await tapLabel('Levels 1–50');
       await tapLabel('51–100');
-      expect(find.byKey(const ValueKey('journey-stop-51')), findsOneWidget);
+      final level51 = find.byKey(const ValueKey('journey-stop-51'));
+      expect(
+        find.descendant(of: level51, matching: find.text('Locked')),
+        findsOneWidget,
+      );
+      await tester.tap(level51);
+      await tester.pumpAndSettle();
+      expect(find.text('Unlock levels 51–1000'), findsOneWidget);
+      expect(find.byKey(const Key('journey-mission-briefing')), findsNothing);
+      await tester.tap(find.byKey(const Key('paywall-close')));
+      await tester.pumpAndSettle();
       await tapLabel('Levels 51–100');
       await tapLabel('1–50');
       expect(find.text('Levels 1–50'), findsOneWidget);
+      final level50 = find.byKey(const ValueKey('journey-stop-50'));
+      await tester.scrollUntilVisible(level50, 600);
+      expect(tester.widget<InkWell>(level50).onTap, isNotNull);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('journey-play-next')),
+        -600,
+      );
       final recitation = find.byKey(const Key('quran-recitation'));
       final startMission = find.byKey(const Key('journey-start-mission'));
       await tester.runAsync(() async {
@@ -364,6 +390,8 @@ void main() {
         }
       });
       expect(find.text('Warm-up challenge'), findsOneWidget);
+      final startButtonY = tester.getBottomLeft(startMission).dy;
+      expect(startButtonY, greaterThan(780));
       final warmupCheck = find.byKey(const Key('journey-warmup-check'));
       final originalProgress = store.record;
       await tapLabel(lesson.choices.last);
@@ -380,6 +408,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('Warm-up cleared!'), findsOneWidget);
       expect(store.record, same(originalProgress));
+      expect(tester.getBottomLeft(startMission).dy, startButtonY);
       await tapLabel('Mission route');
       expect(find.text('Put the ayahs in order'), findsOneWidget);
       expect(recitation, findsNothing);
@@ -410,6 +439,25 @@ void main() {
       expect(store.record.levels[second.id], isNotNull);
       await tapLabel('Open the map');
       expect(find.text('2 of 1000 levels complete'), findsOneWidget);
+      await tapLabel('Levels 1–50');
+      await tapLabel('51–100');
+      await tester.runAsync(() async {
+        await tester.tap(level51);
+        await tester.pumpAndSettle();
+        await entitlement.buy(entitlement.offers.first);
+        for (
+          var attempt = 0;
+          attempt < 100 && startMission.evaluate().isEmpty;
+          attempt++
+        ) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Unlock levels 51–1000'), findsNothing);
+      expect(find.text('Practice mission · 51'), findsOneWidget);
+      expect(startMission, findsOneWidget);
     },
   );
 

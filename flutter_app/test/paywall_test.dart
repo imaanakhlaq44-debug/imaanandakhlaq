@@ -58,11 +58,35 @@ void main() {
   setUp(() {
     previous = Entitlement.instance;
     store = FakeBilling();
-    Entitlement.instance = Entitlement(backend: store, persist: false);
+    Entitlement.instance = Entitlement(
+      backend: store,
+      persist: false,
+      coursesFree: false,
+    );
   });
   tearDown(() => Entitlement.instance = previous);
 
   Widget app(Widget child) => MaterialApp(home: child);
+
+  testWidgets('all published courses open by default without billing', (
+    tester,
+  ) async {
+    Entitlement.instance = Entitlement(backend: store, persist: false);
+    await tester.pumpWidget(
+      app(
+        const PaidGate(
+          free: false,
+          child: LockCorner(free: false, child: Text('FULL LESSON')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('FULL LESSON'), findsOneWidget);
+    expect(find.byKey(const Key('lesson-lock')), findsNothing);
+    expect(find.byKey(const Key('paywall')), findsNothing);
+    expect(Entitlement.instance.ready, isFalse);
+    expect(store.bought, isEmpty);
+  });
 
   test('the server decides; an unreachable server leaves it unknown', () async {
     final sent = <Map<String, dynamic>>[];
@@ -164,6 +188,7 @@ void main() {
     Entitlement.instance = Entitlement(
       backend: FakeBilling(storeOpen: false),
       persist: false,
+      coursesFree: false,
     );
     await tester.pumpWidget(
       app(const PaidGate(free: false, child: Text('LESSON 4'))),

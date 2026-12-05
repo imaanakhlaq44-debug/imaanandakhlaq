@@ -37,11 +37,21 @@ Future<void> main() async {
   );
 
   try {
-    const apiKey = String.fromEnvironment('FIREBASE_API_KEY');
+    final isIos = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+    final apiKey = isIos
+        ? const String.fromEnvironment('FIREBASE_IOS_API_KEY')
+        : const String.fromEnvironment('FIREBASE_API_KEY');
     const projectId = String.fromEnvironment('FIREBASE_PROJECT_ID');
-    const appId = kIsWeb
-        ? String.fromEnvironment('FIREBASE_WEB_APP_ID')
-        : String.fromEnvironment('FIREBASE_ANDROID_APP_ID');
+    final appId = switch ((kIsWeb, defaultTargetPlatform)) {
+      (true, _) => const String.fromEnvironment('FIREBASE_WEB_APP_ID'),
+      (_, TargetPlatform.android) => const String.fromEnvironment(
+        'FIREBASE_ANDROID_APP_ID',
+      ),
+      (_, TargetPlatform.iOS) => const String.fromEnvironment(
+        'FIREBASE_IOS_APP_ID',
+      ),
+      _ => '',
+    };
     if (apiKey.isEmpty || projectId.isEmpty || appId.isEmpty) {
       throw StateError(
         'Firebase configuration is missing. See the Flutter README for setup.',
@@ -54,15 +64,16 @@ Future<void> main() async {
       await clearSavedFirebaseSession();
     }
     await Firebase.initializeApp(
-      options: const FirebaseOptions(
+      options: FirebaseOptions(
         apiKey: apiKey,
         appId: appId,
-        messagingSenderId: String.fromEnvironment(
+        messagingSenderId: const String.fromEnvironment(
           'FIREBASE_MESSAGING_SENDER_ID',
         ),
         projectId: projectId,
-        authDomain: String.fromEnvironment('FIREBASE_AUTH_DOMAIN'),
-        storageBucket: String.fromEnvironment('FIREBASE_STORAGE_BUCKET'),
+        authDomain: const String.fromEnvironment('FIREBASE_AUTH_DOMAIN'),
+        storageBucket: const String.fromEnvironment('FIREBASE_STORAGE_BUCKET'),
+        iosBundleId: isIos ? 'com.imaanakhlaq' : null,
       ),
     );
     // Emulator routing is an explicit development opt-in. No production writes

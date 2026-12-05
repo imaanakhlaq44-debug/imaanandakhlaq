@@ -50,14 +50,18 @@ abstract class BillingBackend {
 /// release, verify purchase tokens on the server (Cloud Function with the
 /// Play Developer API) and grant access from there.
 class Entitlement extends ChangeNotifier {
-  Entitlement({BillingBackend? backend, this.persist = true})
-    : backend = backend ?? PlayBilling();
+  Entitlement({
+    BillingBackend? backend,
+    this.persist = true,
+    this.coursesFree = true,
+  }) : backend = backend ?? PlayBilling();
 
   static Entitlement instance = Entitlement();
 
   static const _key = 'imaan.entitlement.v1';
   final BillingBackend backend;
   final bool persist;
+  final bool coursesFree;
   bool _active = false;
   bool _started = false;
   bool busy = false;

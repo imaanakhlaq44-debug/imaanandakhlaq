@@ -32,6 +32,24 @@ E:\flutter\bin\flutter.bat build apk --debug --dart-define-from-file=config/fire
 
 For local Firebase emulators add `--dart-define=FIREBASE_EMULATOR_HOST=10.0.2.2` on an Android emulator, or `127.0.0.1` for Chrome. Use a dedicated test Firebase project configuration for destructive emulator tests. Release builds reject emulator mode.
 
+### Mobile Learning Journey
+
+The Android and iPhone apps use the same course designs, Amanpur map and mission warm-ups. Start Mission stays above the phone’s bottom system area while the mission preview scrolls. The full Journey is enabled in release builds. To test it in an Android debug APK, build with:
+
+```powershell
+flutter build apk --debug --dart-define-from-file=config/firebase.local.json --dart-define=LEARNING_JOURNEY_RELEASE=true
+```
+
+For iPhone, use macOS and Xcode. Register the iOS app `com.imaanakhlaq` in the existing Firebase project, enable Google Sign-In, and download its `GoogleService-Info.plist`. From this directory:
+
+```sh
+python3 tool/configure-ios.py /path/to/GoogleService-Info.plist
+flutter pub get
+flutter run --dart-define-from-file=config/firebase.ios.local.json --dart-define=LEARNING_JOURNEY_RELEASE=true
+```
+
+The iPhone project targets iOS 15 and later. For a signed device build, select the Apple signing team for the Runner target in `ios/Runner.xcworkspace`.
+
 ## Performance and mobile decisions
 
 * Catalogue is bundled, decoded once per app process; dashboards do not download books or media.

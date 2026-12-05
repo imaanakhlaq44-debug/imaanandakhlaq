@@ -1,3 +1,4 @@
+import '../course_journey.dart';
 import '../../billing/paywall.dart';
 import 'package:flutter/material.dart';
 import '../../app_theme.dart';
@@ -178,12 +179,7 @@ class _HajjMissionScreenState extends State<HajjMissionScreen> {
                     ],
                   ),
                 ),
-                LinearProgressIndicator(
-                  value: (_step + 1) / m.steps.length,
-                  minHeight: 3,
-                  color: hajjGreen,
-                  backgroundColor: const Color(0xFFE5E9F0),
-                ),
+                MissionSteps(step: _step, count: m.steps.length),
               ],
               Expanded(
                 child: ListView(

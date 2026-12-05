@@ -435,24 +435,45 @@ class FirebaseRepository implements AppRepository {
     String collection,
     String id,
     String learnerUid,
+    String chapterId,
   ) async {
     final uid = auth.currentUser?.uid;
     if (uid == null) {
       throw StateError('Please sign in again.');
     }
-    // Missing direct document reads are denied by legacy rules. A query with
-    // explicit ownership filters safely returns an empty result instead.
+    // Firestore can treat a document ID equality as a direct read and deny it
+    // when no activity exists. Authorize the collection query by ownership
+    // and chapter, then select the canonical document from the results.
     Query<Map<String, dynamic>> query = db
         .collection(collection)
-        .where(FieldPath.documentId, isEqualTo: id)
-        .where('student_uid', isEqualTo: learnerUid);
+        .where('student_uid', isEqualTo: learnerUid)
+        .where('chapter_id', isEqualTo: chapterId);
     if (learnerUid == individualSpaceId(uid)) {
       query = query.where('owner_uid', isEqualTo: uid);
     } else if (uid != learnerUid) {
       query = query.where('family_uid', isEqualTo: uid);
     }
-    final result = await query.limit(1).get();
-    return result.docs.isEmpty ? null : result.docs.first.data();
+    final result = await query.get();
+    final doc = result.docs.where((doc) => doc.id == id).firstOrNull;
+    if (doc != null) return doc.data();
+
+    // Older activity documents may be keyed by chapter without storing
+    // chapter_id. A direct read still enforces the same Firestore rules.
+    try {
+      final legacy = (await db.collection(collection).doc(id).get()).data();
+      final ownershipField = learnerUid == individualSpaceId(uid)
+          ? 'owner_uid'
+          : uid == learnerUid
+          ? 'student_uid'
+          : 'family_uid';
+      return legacy?['student_uid'] == learnerUid &&
+              legacy?[ownershipField] == uid
+          ? legacy
+          : null;
+    } on FirebaseException catch (error) {
+      if (error.code != 'permission-denied') rethrow;
+      return null;
+    }
   }
 
   @override
@@ -465,11 +486,13 @@ class FirebaseRepository implements AppRepository {
         'activity_submissions',
         '${learnerUid}_$chapterId',
         learnerUid,
+        chapterId,
       ),
       _ownedDocument(
         'activity_drafts',
         'flutter_${learnerUid}_$chapterId',
         learnerUid,
+        chapterId,
       ),
     ]);
     final submitted = docs[0], draft = docs[1];

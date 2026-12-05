@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:imaan_akhlaq/app.dart';
 import 'package:imaan_akhlaq/app_theme.dart';
+import 'package:imaan_akhlaq/billing/entitlement.dart';
 import 'package:imaan_akhlaq/data/app_repository.dart';
 import 'package:imaan_akhlaq/domain.dart';
 import 'package:imaan_akhlaq/teacher_domain.dart';
@@ -365,6 +366,13 @@ void main() {
     tester,
   ) async {
     viewport(tester);
+    final previousEntitlement = Entitlement.instance;
+    final entitlement = Entitlement(backend: FakeBilling(), persist: false);
+    Entitlement.instance = entitlement;
+    addTearDown(() {
+      Entitlement.instance = previousEntitlement;
+      entitlement.dispose();
+    });
     final repo = FakeRepository()..initial = 'individual';
     addTearDown(repo.dispose);
     await tester.pumpWidget(ImaanApp(repository: repo));
@@ -374,7 +382,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('learner-menu')), findsOneWidget);
     expect(find.byKey(const Key('menu-name')), findsOneWidget);
-    expect(find.text('Member · all journeys open'), findsOneWidget);
+    expect(find.byKey(const Key('menu-plan')), findsNothing);
+    expect(find.byKey(const Key('menu-manage-plan')), findsNothing);
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/learner-menu.png'),

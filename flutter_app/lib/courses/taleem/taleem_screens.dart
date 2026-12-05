@@ -1,4 +1,5 @@
 import '../../billing/lock_badge.dart';
+import '../course_journey.dart';
 import '../../billing/paywall.dart';
 import '../../screens/story_cards.dart';
 import 'package:imaan_akhlaq/rewards/reward_widgets.dart';
@@ -73,6 +74,7 @@ class TaleemHomeScreen extends StatefulWidget {
 }
 
 class _TaleemHomeScreenState extends State<TaleemHomeScreen> {
+  final _editionsKey = GlobalKey();
   late final _session = TaleemSession(
     widget.store ?? DeviceTaleemProgressStore.forLearner(widget.scope),
   );
@@ -144,7 +146,11 @@ class _TaleemHomeScreenState extends State<TaleemHomeScreen> {
                     children: [
                       Reveal(index: 0, child: _hero()),
                       const SizedBox(height: 22),
-                      Text('Choose your age edition', style: displayStyle(21)),
+                      Text(
+                        'Choose your age edition',
+                        key: _editionsKey,
+                        style: displayStyle(21),
+                      ),
                       const SizedBox(height: 4),
                       const Text(
                         'Each edition has nine learning journeys. Start where you are; you can visit any edition.',
@@ -194,66 +200,24 @@ class _TaleemHomeScreenState extends State<TaleemHomeScreen> {
   Widget _hero() {
     final total = _editions!.fold(0, (n, e) => n + e.lessons.length);
     final done = _editions!.fold(0, (n, e) => n + _session.explored(e));
-    return Container(
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        color: brandNavy,
-        borderRadius: BorderRadius.circular(26),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'TALEEM-UL-ISLAM',
-            style: TextStyle(
-              color: Color(0xFFFFD9B0),
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.2,
-            ),
-          ),
-          const SizedBox(height: 6),
-          const Align(
-            alignment: Alignment.centerRight,
-            child: Text(
-              'رِحْلَةُ الْهُدَى',
-              textDirection: TextDirection.rtl,
-              style: TextStyle(
-                fontFamily: 'NotoNaskhArabic',
-                fontSize: 26,
-                height: 1.6,
-                color: Colors.white,
-              ),
-            ),
-          ),
-          Text(
-            'The Journey of Guidance',
-            style: displayStyle(28, color: Colors.white, height: 1.15),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Story, teaching, questions, practice and review, one lesson at a time.',
-            style: TextStyle(color: Color(0xFFD9DEEA), height: 1.45),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            '$done of $total lessons explored',
-            key: const Key('taleem-total-count'),
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 8),
-          LinearProgressIndicator(
-            value: total == 0 ? 0 : done / total,
-            minHeight: 6,
-            borderRadius: BorderRadius.circular(8),
-            backgroundColor: const Color(0xFF465682),
-            color: taleemEditionAccents[0],
-          ),
-        ],
-      ),
+    final next = _editions!.where((e) {
+      final explored = _session.explored(e);
+      return explored > 0 && explored < e.lessons.length;
+    }).firstOrNull;
+    return CourseJourneyHeader(
+      world: JourneyWorld.taleem,
+      title: 'The Journey of Guidance',
+      progress: '$done of $total lessons explored',
+      progressKey: const Key('taleem-total-count'),
+      value: total == 0 ? 0 : done / total,
+      detail: 'Story · Learn · Answer · Practise',
+      action: next == null ? 'Choose an age edition' : 'Continue your edition',
+      onAction: next == null
+          ? () {
+              final target = _editionsKey.currentContext;
+              if (target != null) Scrollable.ensureVisible(target);
+            }
+          : () => _open(next),
     );
   }
 }
@@ -407,6 +371,9 @@ class TaleemEditionScreen extends StatelessWidget {
               valueListenable: session.progress,
               builder: (context, progress, _) {
                 var row = 0;
+                final next = edition.lessons
+                    .where((l) => !(progress[l.id]?.explored ?? false))
+                    .firstOrNull;
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
                   children: [
@@ -468,21 +435,28 @@ class TaleemEditionScreen extends StatelessWidget {
                         style: const TextStyle(color: _muted, height: 1.45),
                       ),
                       const SizedBox(height: 10),
-                      for (final l in j.lessons)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Reveal(
-                            index: row++,
-                            child: LockCorner(
-                              free:
-                                  l.id ==
-                                  edition.journeys.first.lessons.first.id,
-                              child: _LessonRow(
-                                lesson: l,
-                                progress: progress[l.id],
-                                accent: accent,
-                                tint: _tints[i],
-                                onTap: () => _open(context, l),
+                      for (final (position, l) in j.lessons.indexed)
+                        JourneyStop(
+                          number: position + 1,
+                          first: position == 0,
+                          last: position == j.lessons.length - 1,
+                          completed: progress[l.id]?.explored ?? false,
+                          current: l.id == next?.id,
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Reveal(
+                              index: row++,
+                              child: LockCorner(
+                                free:
+                                    l.id ==
+                                    edition.journeys.first.lessons.first.id,
+                                child: _LessonRow(
+                                  lesson: l,
+                                  progress: progress[l.id],
+                                  accent: accent,
+                                  tint: _tints[i],
+                                  onTap: () => _open(context, l),
+                                ),
                               ),
                             ),
                           ),
@@ -758,12 +732,7 @@ class _TaleemLessonScreenState extends State<TaleemLessonScreen> {
                       ],
                     ),
                   ),
-                  LinearProgressIndicator(
-                    value: (_progress.step + 1) / taleemSteps.length,
-                    minHeight: 3,
-                    color: _accent,
-                    backgroundColor: const Color(0xFFE5E9F0),
-                  ),
+                  MissionSteps(step: _progress.step, count: taleemSteps.length),
                 ],
                 Expanded(
                   child: ListView(

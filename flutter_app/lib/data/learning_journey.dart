@@ -1,10 +1,14 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const learningJourneyPreview = bool.fromEnvironment('LEARNING_JOURNEY_PREVIEW');
-const learningJourneyRelease = bool.fromEnvironment('LEARNING_JOURNEY_RELEASE');
+const learningJourneyRelease = bool.fromEnvironment(
+  'LEARNING_JOURNEY_RELEASE',
+  defaultValue: kReleaseMode,
+);
 const learningJourneyEnabled = learningJourneyPreview || learningJourneyRelease;
 
 enum JourneyLane {
