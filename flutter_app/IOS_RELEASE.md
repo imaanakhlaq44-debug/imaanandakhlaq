@@ -21,8 +21,8 @@ Mac build service (Codemagic, GitHub Actions macOS runner) is required.
    Apple" on the iPhone sign-in and signup screens (Firebase Auth's
    `AppleAuthProvider`, no extra package), and the capability in
    `ios/Runner/Runner.entitlements`.
-   **Still to do:** Firebase console → Authentication → Sign-in method →
-   enable Apple; Apple Developer → Identifiers → `com.imaanakhlaq` → tick
+   Apple is enabled in Firebase Authentication (5 Dec 2026).
+   **Still to do:** Apple Developer → Identifiers → `com.imaanakhlaq` → tick
    "Sign in with Apple".
 3. **No purchases on iOS yet.** Billing only runs on Android
    (`entitlement.dart`) and courses are free (`coursesFree = true`), so the
@@ -37,12 +37,13 @@ Mac build service (Codemagic, GitHub Actions macOS runner) is required.
    preferred for an app aimed at children and schools (needs a D-U-N-S
    number).
 2. App Store Connect: create the app with bundle ID `com.imaanakhlaq`.
-3. Firebase console: add an iOS app with bundle ID `com.imaanakhlaq` to the
-   existing project, enable Google and Apple sign-in, download
-   `GoogleService-Info.plist`. Keep it out of git (already in
+3. Firebase: DONE (5 Dec 2026). iOS app `com.imaanakhlaq` is registered
+   (App ID `1:373650938167:ios:a8d6952d337d54990d22b2`), Google and Apple
+   sign-in are enabled, and the plist includes the iOS OAuth `CLIENT_ID`.
+   On the Mac, get the plist with
+   `firebase apps:sdkconfig IOS 1:373650938167:ios:a8d6952d337d54990d22b2 -o ios/Runner/GoogleService-Info.plist`
+   and run `tool/configure-ios.py` on it. Keep it out of git (already in
    `ios/.gitignore`).
-4. Google Cloud: the iOS OAuth client is created by Firebase when the iOS app
-   is added; check it appears in the plist (`CLIENT_ID`).
 
 ## C. Build on the Mac
 
