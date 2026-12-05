@@ -113,7 +113,8 @@ jobs:
             -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM=DQRJ5897QW \n            CODE_SIGN_IDENTITY="Apple Distribution"
+            CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM=DQRJ5897QW \
+            CODE_SIGN_IDENTITY="Apple Distribution"
 
       - name: Export and upload to App Store Connect
         env:
