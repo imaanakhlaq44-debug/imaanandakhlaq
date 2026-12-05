@@ -1,7 +1,7 @@
 # iPhone (App Store) release checklist
 
 Status on 5 Dec 2026: the iOS Runner project exists (bundle ID
-`com.imaanakhlaq`, iOS 15+, iPhone and iPad). It has never been built,
+`com.imaanakhlaq`, iOS 15+, iPhone only for the first release). It has never been built,
 signed or uploaded. Windows cannot build iOS; a Mac with Xcode or a cloud
 Mac build service (Codemagic, GitHub Actions macOS runner) is required.
 
@@ -23,12 +23,17 @@ Mac build service (Codemagic, GitHub Actions macOS runner) is required.
    `ios/Runner/Runner.entitlements`.
    Apple is enabled in Firebase Authentication, and the App ID
    `com.imaanakhlaq` is registered with Sign in with Apple (5 Dec 2026).
-3. **No purchases on iOS yet.** Billing only runs on Android
-   (`entitlement.dart`) and courses are free (`coursesFree = true`), so the
-   first iOS release has no paywall. If subscriptions are switched on later,
-   iOS must use App Store in-app purchase (StoreKit) with its own products
-   and server verification. Do not show a Google Play price or a link to an
-   outside payment page on iPhone.
+3. **Journey paywall on iPhone (BLOCKER, owner decision).** Courses are
+   free (`coursesFree = true`), but the Learning Journey locks levels after
+   `_lastOpenLevel` unless `Entitlement.active` (`journey_screen.dart`), and
+   the paywall tells iPhone users "Subscriptions are bought in the Android
+   app from Google Play" (`paywall.dart`). App Review rejects that
+   (guidelines 3.1.1 and 3.1.3). Before submitting, pick one:
+   a) open every Journey level on iOS; or
+   b) on iOS show only the free levels with no subscribe text or buttons; or
+   c) add App Store in-app purchase (StoreKit) products with server
+   verification, like `verifyPlaySubscription`.
+   Never show a Google Play price or an outside payment link on iPhone.
 
 ## B. Accounts and console setup (owner does these)
 
@@ -65,15 +70,21 @@ it to TestFlight before review.
 
 ## D. Store listing
 
-- Screenshots: 6.9" iPhone (1320×2868) is required; 13" iPad (2064×2752) is
-  required while the app supports iPad. Set `TARGETED_DEVICE_FAMILY = 1`
-  (iPhone only) in Xcode if iPad is not ready.
-- Privacy policy URL: https://www.imaanakhlaq.org/privacy
-- App Privacy answers (data collected: name, email, learning progress;
-  no tracking).
-- Age rating questionnaire. Choosing the **Kids** category adds strict rules
-  (no outside links without a parental gate, no third-party analytics/ads);
-  a general Education category with a 4+ rating avoids them.
+- DONE in App Store Connect (5 Dec 2026): description, promotional text,
+  keywords, support/marketing URLs, version 2.0.2, copyright, subtitle,
+  categories Education + Books, privacy policy URL, 6.9" iPhone screenshots.
+  The app is iPhone only (`TARGETED_DEVICE_FAMILY = 1`), so no iPad
+  screenshots are needed; the web app shows a phone frame on wide screens,
+  so it cannot supply real iPad screenshots.
+- App Privacy: answers saved (name, email, phone, other user content, user
+  ID, device ID for push, product interaction; all for App Functionality,
+  linked to the user, no tracking). **Owner must press Publish.**
+- Age rating: DONE, 4+ (parental controls yes; everything else none/no;
+  not "Made for Kids", which would add the strict Kids category rules).
+- Content Rights (App Information): owner to answer whether the app uses
+  third-party content (Qur'an recitations, voices, book texts) and confirm
+  the rights to it.
+- EU trader status (Business section): Account Holder or Admin.
 - Review notes with a working demo login for each role (learner, parent,
   teacher), like the Play review accounts.
 - Export compliance is answered in `Info.plist`
