@@ -15,31 +15,33 @@ ${Header()}
         <div class="text-center mb-5">
           <span class="badge bg-danger px-3 py-2 rounded-pill mb-3">Account Management</span>
           <h1 class="display-4 fw-bold kidba-title text-primary">Delete Your Account</h1>
-          <p class="lead text-muted">Imaan &amp; Akhlaq</p>
+          <p class="lead text-muted">Imaan Akhlaq Learning Hub</p>
         </div>
 
         <div class="card border-0 shadow-sm rounded-4 p-4 p-md-5">
           <div class="card-body legal-content">
 
             <div class="alert alert-warning rounded-4">
-              <strong>Important:</strong> Deleting your account is permanent. After 30&nbsp;days all your personal data, learning progress, quiz results, attendance and uploaded content will be removed and cannot be recovered.
+              <strong>Important:</strong> Deleting your account is permanent and cannot be undone. Deleting from inside the app removes your account and learning data straight away. Requests by email or WhatsApp are completed within 30&nbsp;days.
             </div>
 
             <h3 class="fw-bold mt-4 mb-3">App name &amp; developer</h3>
             <ul>
-              <li><strong>App:</strong> Imaan &amp; Akhlaq</li>
-              <li><strong>Android package:</strong> <code>com.imaanakhlaq.app</code></li>
+              <li><strong>App:</strong> Imaan Akhlaq Learning Hub (Imaan &amp; Akhlaq)</li>
+              <li><strong>Android package:</strong> <code>com.imaanakhlaq</code></li>
               <li><strong>Developer:</strong> Imaan Akhlaq, Islamabad, Pakistan</li>
             </ul>
 
             <h3 class="fw-bold mt-5 mb-3">Option 1 &mdash; Delete from inside the app</h3>
+            <p>For accounts you created yourself (Individual learners) and parent accounts:</p>
             <ol>
-              <li>Open the Imaan &amp; Akhlaq app and sign in.</li>
-              <li>Tap your profile picture in the top-right of the dashboard.</li>
-              <li>Choose <em>Settings &rarr; Delete my account</em>.</li>
-              <li>Confirm with your password.</li>
-              <li>You will receive a confirmation email; the account is removed within 30&nbsp;days.</li>
+              <li>Open the Imaan Akhlaq Learning Hub app and sign in.</li>
+              <li><strong>Individual learner:</strong> on the home screen tap the menu button (&#9776;) and choose <em>Delete account</em>.<br><strong>Parent:</strong> on your family home screen scroll down and tap <em>Delete account</em>.</li>
+              <li>Type <strong>DELETE</strong> to confirm and tap <em>Delete</em>.</li>
+              <li>Your account and data are removed immediately and you are signed out.</li>
             </ol>
+            <p>This option is in the latest version of the app. If you do not see it, update the app or use Option&nbsp;2.</p>
+            <p>Student, teacher and school administrator accounts are created and managed by the school. Ask your school administrator to remove them, or use Option&nbsp;2.</p>
 
             <h3 class="fw-bold mt-5 mb-3">Option 2 &mdash; Request deletion by email (recommended for school admins)</h3>
             <p>Send an email from the address registered on your account to:</p>
@@ -57,11 +59,12 @@ ${Header()}
 
             <h3 class="fw-bold mt-5 mb-3">What is deleted</h3>
             <ul>
-              <li>Your profile (name, email, phone, password hash, profile picture)</li>
-              <li>Quiz scores, reading progress, attendance, teacher notes about you</li>
+              <li>Your profile and login (name, email, phone, password)</li>
+              <li>Your learning progress: Learning Journey progress, activity sheets, habit logs, quiz results and scores</li>
               <li>Any content you uploaded (homework, photos)</li>
-              <li>App-side local data such as Tasbeeh count and settings</li>
+              <li>Subscription records linked to your account. A Google Play subscription is not cancelled by deleting the account; cancel it in Google Play &rarr; Payments &amp; subscriptions.</li>
             </ul>
+            <p>When a <strong>parent</strong> deletes their account, the parent login and its own data are deleted. The children&rsquo;s school accounts and their school work stay with the school; the school removes those.</p>
 
             <h3 class="fw-bold mt-5 mb-3">What may be retained</h3>
             <p>For legal, accounting or fraud-prevention reasons we may retain anonymised, aggregated statistics (which cannot identify you) and minimal transaction records where required by law. These are kept no longer than 5&nbsp;years and never linked back to you.</p>
@@ -73,7 +76,7 @@ ${Header()}
             <p>For any question about this process please email <a href="mailto:contact@imaanakhlaq.org">contact@imaanakhlaq.org</a>. We respond within 14&nbsp;days.</p>
 
             <div class="alert alert-soft-primary mt-5 mb-0 rounded-4">
-              <i class="fas fa-info-circle me-2"></i> Last Updated: April 26, 2026.
+              <i class="fas fa-info-circle me-2"></i> Last Updated: December 5, 2026.
             </div>
           </div>
         </div>

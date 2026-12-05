@@ -24,7 +24,7 @@ ${Header()}
             <p class="text-muted"><strong>Effective Date:</strong> April 26, 2026 &nbsp;|&nbsp; <strong>Last Updated:</strong> April 26, 2026</p>
 
             <h3 class="fw-bold mb-3">1. Introduction</h3>
-            <p>Welcome to <strong>Imaan &amp; Akhlaq</strong> ("we", "our", "us"), a character-building platform for children, parents, teachers and schools, operated by <strong>Imaan Akhlaq</strong>, Islamabad, Pakistan. This Privacy Policy explains what information our website (<a href="https://imaanakhlaq.org">imaanakhlaq.org</a>) and our Android application (package <code>com.imaanakhlaq.app</code>) collect, how we use it, and the choices you have. By using our services you agree to this Policy.</p>
+            <p>Welcome to <strong>Imaan &amp; Akhlaq</strong> ("we", "our", "us"), a character-building platform for children, parents, teachers and schools, operated by <strong>Imaan Akhlaq</strong>, Islamabad, Pakistan. This Privacy Policy explains what information our website (<a href="https://imaanakhlaq.org">imaanakhlaq.org</a>) and our Android application (package <code>com.imaanakhlaq</code>) collect, how we use it, and the choices you have. By using our services you agree to this Policy.</p>
 
             <h3 class="fw-bold mt-5 mb-3">2. Children&rsquo;s Privacy</h3>
             <p>Imaan &amp; Akhlaq is designed for use by children with the involvement of a parent, teacher or school administrator. We comply with the Children&rsquo;s Online Privacy Protection Act (COPPA), the EU General Data Protection Regulation (GDPR-K) and Google Play&rsquo;s <em>Designed for Families</em> policy.</p>

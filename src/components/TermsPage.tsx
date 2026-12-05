@@ -35,7 +35,7 @@ ${Header()}
             <p class="text-muted"><strong>Effective Date:</strong> 25 September 2026 &nbsp;|&nbsp; <strong>Last Updated:</strong> 25 September 2026</p>
 
             <h3 class="fw-bold mb-3">1. Who We Are</h3>
-            <p>This website (<a href="https://imaanakhlaq.org">imaanakhlaq.org</a>) and the Android application <code>com.imaanakhlaq.app</code> are operated by <strong>Imaan &amp; Akhlaq</strong>, a project of the <strong>Ilm o Amal Initiative / SEERAHT Initiatives</strong>.</p>
+            <p>This website (<a href="https://imaanakhlaq.org">imaanakhlaq.org</a>) and the Android application <code>com.imaanakhlaq</code> are operated by <strong>Imaan &amp; Akhlaq</strong>, a project of the <strong>Ilm o Amal Initiative / SEERAHT Initiatives</strong>.</p>
             <p>
               <strong>Registered office:</strong> Ilm o Amal Center, Jinnah Garden, Islamabad, Pakistan<br/>
               <strong>Phone / WhatsApp:</strong> <a href="tel:+923390106475">+92 339 0106475</a><br/>
