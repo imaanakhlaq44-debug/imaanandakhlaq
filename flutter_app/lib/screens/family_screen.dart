@@ -9,6 +9,7 @@ import 'entry_screens.dart' show brandCream;
 import 'family_checklists.dart';
 import 'journey_preferences_sheet.dart';
 import '../l10n/language.dart';
+import '../l10n/urdu_dates.dart';
 import 'ui_kit.dart';
 
 /// Colours per child card, cycled, so siblings are easy to tell apart.
