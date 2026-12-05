@@ -1,4 +1,5 @@
 import '../billing/lock_badge.dart';
+import '../courses/course_journey.dart';
 import '../billing/paywall.dart';
 import 'story_cards.dart';
 import '../audio/voice.dart';
@@ -132,87 +133,30 @@ class _HadithCourseScreenState extends State<HadithCourseScreen> {
   Widget _hero(List<HadithLesson> lessons) {
     final count = lessons.where(_explored).length;
     final next = _nextLesson;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            color: brandNavy,
-            borderRadius: BorderRadius.circular(24),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${_groups.length} CHARACTER WORLDS',
-                style: const TextStyle(
-                  color: Color(0xFFFFD6E7),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Small words.\nBeautiful choices.',
-                style: displayStyle(
-                  28,
-                  color: Colors.white,
-                  height: 1.12,
-                  weight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                '$count of ${lessons.length} lessons explored',
-                key: const Key('hadith-progress-count'),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 10),
-              LinearProgressIndicator(
-                value: lessons.isEmpty ? 0 : count / lessons.length,
-                minHeight: 6,
-                borderRadius: BorderRadius.circular(8),
-                backgroundColor: const Color(0xFF465682),
-                color: brandPink,
-              ),
-              if (next != null) ...[
-                const SizedBox(height: 18),
-                FilledButton.icon(
-                  key: const Key('hadith-continue'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: brandPink,
-                    foregroundColor: Colors.white,
-                  ),
-                  onPressed: () => _openLesson(next),
-                  icon: const Icon(Icons.play_arrow_rounded),
-                  label: Text(
-                    count == 0
-                        ? 'Start with lesson 1'
-                        : 'Next: lesson ${next.number}',
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
-        const Text(
-          'Read a story, remember the words, make a choice and try one small action.',
-          style: TextStyle(color: Color(0xFF66738E), height: 1.5),
-        ),
-        const SizedBox(height: 20),
-      ],
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: CourseJourneyHeader(
+        world: JourneyWorld.hadith,
+        title: 'Small words. Beautiful choices.',
+        progress: '$count of ${lessons.length} lessons explored',
+        value: lessons.isEmpty ? 0 : count / lessons.length,
+        progressKey: const Key('hadith-progress-count'),
+        action: next == null
+            ? null
+            : count == 0
+            ? 'Start with lesson 1'
+            : 'Next: lesson ${next.number}',
+        actionKey: const Key('hadith-continue'),
+        onAction: next == null ? null : () => _openLesson(next),
+        detail: 'Story · Learn · Choose · Act',
+      ),
     );
   }
 
   Widget _world(_WorldGroup g) {
     final open = _open.contains(g.number);
     final done = g.lessons.where(_explored).length;
+    final next = g.lessons.indexWhere((l) => !_explored(l));
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Card(
@@ -286,45 +230,43 @@ class _HadithCourseScreenState extends State<HadithCourseScreen> {
               ),
             ),
             if (open)
-              for (final l in g.lessons) ...[
-                const Divider(height: 1),
-                LockCorner(
-                  free: l.number == 1,
-                  child: ListTile(
-                    key: Key('hadith-lesson-${l.number}'),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 15,
-                      vertical: 6,
-                    ),
-                    leading: CircleAvatar(
-                      backgroundColor: const Color(0xFFFCE8F0),
-                      foregroundColor: brandPink,
-                      child: Text(
-                        '${l.number}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 14,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                child: Column(
+                  children: [
+                    for (final (i, l) in g.lessons.indexed)
+                      JourneyStop(
+                        number: l.number,
+                        first: i == 0,
+                        last: i == g.lessons.length - 1,
+                        completed: _explored(l),
+                        current: i == next,
+                        child: LockCorner(
+                          free: l.number == 1,
+                          child: ListTile(
+                            key: Key('hadith-lesson-${l.number}'),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                            ),
+                            title: Text(
+                              l.title,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: ink,
+                              ),
+                            ),
+                            subtitle: Text(_status(_progress[l.id])),
+                            trailing: const Icon(
+                              Icons.chevron_right,
+                              color: journeyPink,
+                            ),
+                            onTap: () => _openLesson(l),
+                          ),
                         ),
                       ),
-                    ),
-                    title: Text(
-                      l.title,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: ink,
-                      ),
-                    ),
-                    subtitle: Text(_status(_progress[l.id])),
-                    trailing: Icon(
-                      _explored(l)
-                          ? Icons.check_circle_outline
-                          : Icons.chevron_right,
-                      color: brandPink,
-                    ),
-                    onTap: () => _openLesson(l),
-                  ),
+                  ],
                 ),
-              ],
+              ),
           ],
         ),
       ),
@@ -557,12 +499,7 @@ class _HadithLessonScreenState extends State<HadithLessonScreen> {
                     ],
                   ),
                 ),
-                LinearProgressIndicator(
-                  value: (_progress.step + 1) / 5,
-                  minHeight: 3,
-                  color: brandPink,
-                  backgroundColor: const Color(0xFFE5E9F0),
-                ),
+                MissionSteps(step: _progress.step, count: 5),
               ],
               Expanded(
                 child: ListView(
@@ -623,18 +560,13 @@ class _HadithLessonScreenState extends State<HadithLessonScreen> {
     final l = widget.lesson;
     return switch (_progress.step) {
       0 => [
-        Container(
-          height: 180,
-          decoration: BoxDecoration(
-            color: brandNavy,
-            borderRadius: BorderRadius.circular(22),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Image.asset(
-            'assets/images/reading-hero-book1.png',
-            fit: BoxFit.contain,
-            cacheWidth: 640,
-            excludeFromSemantics: true,
+        const ClipRRect(
+          borderRadius: BorderRadius.all(Radius.circular(22)),
+          child: CourseScene(
+            world: JourneyWorld.hadith,
+            guide: true,
+            height: 150,
+            showBothGuides: true,
           ),
         ),
         const SizedBox(height: 20),

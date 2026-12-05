@@ -1,12 +1,18 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:google_sign_in/google_sign_in.dart';
 import '../domain.dart';
 import '../teacher_domain.dart';
 import '../admin_domain.dart';
 import 'registration.dart';
+
+/// Sign in with Apple is offered on iPhone, where App Review requires it
+/// next to Google sign-in. Elsewhere Google and email remain.
+bool get appleSignInAvailable =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
 abstract class AppRepository {
   /// Everyone attached to [schoolId] (students, teachers, families), live.
@@ -63,7 +69,16 @@ abstract class AppRepository {
   /// Signs in with a Google account. A first-time Google user gets an
   /// Individual profile, like an email signup.
   Future<void> signInWithGoogle();
+
+  /// Signs in with an Apple ID (iPhone only, see [appleSignInAvailable]).
+  /// A first-time Apple user gets an Individual profile, like Google.
+  Future<void> signInWithApple();
   Future<void> signOut();
+
+  /// Deletes the signed-in Individual or family account and its own data
+  /// on the server (deleteMyAccount), then signs out. School-managed
+  /// accounts are refused by the server with a message saying whom to ask.
+  Future<void> deleteMyAccount();
   Stream<Profile?> profile(String uid);
 
   /// Whether [uid] has a subscription the server verified with Google
@@ -350,19 +365,40 @@ class FirebaseRepository implements AppRepository {
         GoogleAuthProvider.credential(idToken: idToken),
       );
     }
-    final user = result.user!;
+    await _ensureIndividualProfile(result.user!);
+  }
+
+  @override
+  Future<void> signInWithApple() async {
+    final provider = AppleAuthProvider()
+      ..addScope('email')
+      ..addScope('name');
+    final result = kIsWeb
+        ? await auth.signInWithPopup(provider)
+        : await auth.signInWithProvider(provider);
+    await _ensureIndividualProfile(result.user!);
+  }
+
+  /// Gives a first-time Google or Apple login an Individual profile, the
+  /// same shape as an email signup; trial_end is stamped server-side.
+  Future<void> _ensureIndividualProfile(User user) async {
     final doc = db.collection('users').doc(user.uid);
-    if (!(await doc.get()).exists) {
-      // Same shape as an email signup; trial_end is stamped server-side.
-      await doc.set({
-        'role': 'individual',
-        'name': (user.displayName ?? '').trim().isEmpty
-            ? (user.email ?? 'Learner').split('@').first
-            : user.displayName!.trim(),
-        'email': user.email ?? '',
-        'phone': '',
-      });
-    }
+    if ((await doc.get()).exists) return;
+    final email = user.email ?? '';
+    // Apple shares the name only on the very first sign-in, and may hide
+    // the real email behind a private relay address that makes a poor name.
+    final display = (user.displayName ?? '').trim();
+    final name = display.isNotEmpty
+        ? display
+        : email.isNotEmpty && !email.endsWith('privaterelay.appleid.com')
+        ? email.split('@').first
+        : 'Learner';
+    await doc.set({
+      'role': 'individual',
+      'name': name,
+      'email': email,
+      'phone': '',
+    });
   }
 
   @override
@@ -373,6 +409,15 @@ class FirebaseRepository implements AppRepository {
         await GoogleSignIn.instance.signOut();
       } catch (_) {}
     }
+  }
+
+  @override
+  Future<void> deleteMyAccount() async {
+    await functions.httpsCallable('deleteMyAccount').call<void>({
+      'confirm': 'DELETE',
+    });
+    // The login no longer exists on the server; clear it on the device too.
+    await signOut();
   }
 
   @override
@@ -435,24 +480,45 @@ class FirebaseRepository implements AppRepository {
     String collection,
     String id,
     String learnerUid,
+    String chapterId,
   ) async {
     final uid = auth.currentUser?.uid;
     if (uid == null) {
       throw StateError('Please sign in again.');
     }
-    // Missing direct document reads are denied by legacy rules. A query with
-    // explicit ownership filters safely returns an empty result instead.
+    // Firestore can treat a document ID equality as a direct read and deny it
+    // when no activity exists. Authorize the collection query by ownership
+    // and chapter, then select the canonical document from the results.
     Query<Map<String, dynamic>> query = db
         .collection(collection)
-        .where(FieldPath.documentId, isEqualTo: id)
-        .where('student_uid', isEqualTo: learnerUid);
+        .where('student_uid', isEqualTo: learnerUid)
+        .where('chapter_id', isEqualTo: chapterId);
     if (learnerUid == individualSpaceId(uid)) {
       query = query.where('owner_uid', isEqualTo: uid);
     } else if (uid != learnerUid) {
       query = query.where('family_uid', isEqualTo: uid);
     }
-    final result = await query.limit(1).get();
-    return result.docs.isEmpty ? null : result.docs.first.data();
+    final result = await query.get();
+    final doc = result.docs.where((doc) => doc.id == id).firstOrNull;
+    if (doc != null) return doc.data();
+
+    // Older activity documents may be keyed by chapter without storing
+    // chapter_id. A direct read still enforces the same Firestore rules.
+    try {
+      final legacy = (await db.collection(collection).doc(id).get()).data();
+      final ownershipField = learnerUid == individualSpaceId(uid)
+          ? 'owner_uid'
+          : uid == learnerUid
+          ? 'student_uid'
+          : 'family_uid';
+      return legacy?['student_uid'] == learnerUid &&
+              legacy?[ownershipField] == uid
+          ? legacy
+          : null;
+    } on FirebaseException catch (error) {
+      if (error.code != 'permission-denied') rethrow;
+      return null;
+    }
   }
 
   @override
@@ -465,11 +531,13 @@ class FirebaseRepository implements AppRepository {
         'activity_submissions',
         '${learnerUid}_$chapterId',
         learnerUid,
+        chapterId,
       ),
       _ownedDocument(
         'activity_drafts',
         'flutter_${learnerUid}_$chapterId',
         learnerUid,
+        chapterId,
       ),
     ]);
     final submitted = docs[0], draft = docs[1];
@@ -548,6 +616,9 @@ String friendlyError(Object error) {
       'user-disabled' => 'This account is disabled. Contact your school.',
       'popup-closed-by-user' ||
       'cancelled-popup-request' => 'Google sign-in was cancelled.',
+      'canceled' ||
+      'web-context-canceled' ||
+      'user-cancelled' => 'Sign-in was cancelled.',
       'account-exists-with-different-credential' =>
         'This email already has an account. Sign in with your email and password.',
       _ => 'Could not sign in. Check your details and try again.',

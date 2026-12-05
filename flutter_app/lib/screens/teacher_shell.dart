@@ -5,6 +5,7 @@ import '../data/app_repository.dart';
 import '../data/catalog.dart';
 import '../domain.dart';
 import '../teacher_domain.dart';
+import 'book_cover.dart';
 import 'book_reader.dart';
 import 'entry_screens.dart' show BrandLogoRing, brandCream;
 import 'ui_kit.dart';
@@ -1201,56 +1202,80 @@ class _BookCard extends StatelessWidget {
       );
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.white,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(20),
-      side: const BorderSide(color: lessonOutline),
-    ),
-    clipBehavior: Clip.antiAlias,
-    child: Theme(
-      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-      child: ExpansionTile(
-        key: Key('teacher-book-${book.id}'),
-        tilePadding: const EdgeInsets.fromLTRB(14, 6, 10, 6),
-        leading: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: brandOrange.withValues(alpha: .12),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: const Icon(Icons.auto_stories_rounded, color: brandOrange),
-        ),
-        title: Text(
-          book.title,
-          style: const TextStyle(fontWeight: FontWeight.w700, color: brandNavy),
-        ),
-        subtitle: Text('${book.chapters.length} chapters'),
-        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        children: [
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: FilledButton.tonalIcon(
-              key: Key('teacher-read-${book.id}'),
-              onPressed: () => _open(context),
-              icon: const Icon(Icons.menu_book_outlined),
-              label: const Text('Read the whole book'),
-            ),
-          ),
-          const SizedBox(height: 6),
-          for (final chapter in book.chapters)
-            ListTile(
-              key: Key('teacher-chapter-${chapter.id}'),
-              dense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 6),
-              title: Text(chapter.title),
-              subtitle: Text('Pages ${chapter.pageStart}–${chapter.pageEnd}'),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => _open(context, chapter),
-            ),
-        ],
+  Widget build(BuildContext context) {
+    final accent = bookAccent(book);
+    final tint = Color.alphaBlend(accent.withValues(alpha: .07), Colors.white);
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: lessonOutline),
       ),
-    ),
-  );
+      clipBehavior: Clip.antiAlias,
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          key: Key('teacher-book-${book.id}'),
+          tilePadding: const EdgeInsets.symmetric(horizontal: 14),
+          minTileHeight: 112,
+          backgroundColor: tint,
+          collapsedBackgroundColor: tint,
+          iconColor: accent,
+          collapsedIconColor: accent,
+          title: Row(
+            children: [
+              BookCover(book: book, height: 84),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(book.title, style: displayStyle(17, color: brandNavy)),
+                    const SizedBox(height: 5),
+                    Text(
+                      '${book.chapters.length} chapters',
+                      style: TextStyle(
+                        color: accent,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FilledButton.tonalIcon(
+                key: Key('teacher-read-${book.id}'),
+                onPressed: () => _open(context),
+                icon: const Icon(Icons.menu_book_outlined),
+                label: const Text('Read the whole book'),
+              ),
+            ),
+            const SizedBox(height: 6),
+            for (final chapter in book.chapters)
+              ListTile(
+                key: Key('teacher-chapter-${chapter.id}'),
+                dense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+                title: Text(
+                  chapter.title,
+                  style: const TextStyle(
+                    color: brandNavy,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: Text('Pages ${chapter.pageStart}–${chapter.pageEnd}'),
+                trailing: Icon(Icons.chevron_right_rounded, color: accent),
+                onTap: () => _open(context, chapter),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }

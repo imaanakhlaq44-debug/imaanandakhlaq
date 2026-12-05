@@ -1,4 +1,5 @@
 import '../../billing/lock_badge.dart';
+import '../course_journey.dart';
 import '../../billing/paywall.dart';
 import '../../screens/story_cards.dart';
 import '../../audio/voice.dart';
@@ -129,25 +130,27 @@ class _DuasCourseScreenState extends State<DuasCourseScreen> {
         .expand((v) => v.lessons)
         .where((l) => progress[l.id]?.explored ?? false)
         .length;
+    final next = volumes.firstWhere(
+      (v) => v.lessons.any((l) => !(progress[l.id]?.explored ?? false)),
+      orElse: () => volumes.first,
+    );
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
       children: [
         Reveal(
           index: 0,
-          child: _Hero(
-            eyebrow: '100 DU‘AS & ADHKĀR',
-            title: 'Words that\nfeed the heart',
-            detail: '$explored of $total duas explored',
+          child: CourseJourneyHeader(
+            world: JourneyWorld.duas,
+            title: 'Words that feed the heart',
+            progress: '$explored of $total duas explored',
             value: total == 0 ? 0 : explored / total,
-            countKey: const Key('duas-progress-count'),
+            progressKey: const Key('duas-progress-count'),
+            detail: 'Next volume · ${next.title}',
+            action: 'Explore duas',
+            onAction: () => _openVolume(next),
           ),
         ),
-        const SizedBox(height: 14),
-        const Text(
-          'Read a story, learn the words and their meaning, remember them a little at a time, then try one small action.',
-          style: TextStyle(color: mutedInk, height: 1.5, fontSize: 15),
-        ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
         for (var i = 0; i < volumes.length; i++) ...[
           Reveal(
             index: i + 1,
@@ -182,60 +185,6 @@ class _ReviewNote extends StatelessWidget {
     'Working curriculum text from Zad al-Qulub Junior, awaiting scholarly, Arabic, Urdu and pronunciation review. Arabic audio will follow after review.',
     key: Key('duas-review-note'),
     style: TextStyle(fontSize: 12, color: mutedInk, height: 1.5),
-  );
-}
-
-class _Hero extends StatelessWidget {
-  const _Hero({
-    required this.eyebrow,
-    required this.title,
-    required this.detail,
-    required this.value,
-    this.countKey,
-  });
-  final String eyebrow, title, detail;
-  final double value;
-  final Key? countKey;
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(22),
-    decoration: BoxDecoration(
-      color: brandNavy,
-      borderRadius: BorderRadius.circular(24),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          eyebrow,
-          style: const TextStyle(
-            color: Color(0xFFFFD9A8),
-            fontSize: 12,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1,
-          ),
-        ),
-        const SizedBox(height: 10),
-        Text(title, style: displayStyle(28, color: Colors.white, height: 1.12)),
-        const SizedBox(height: 16),
-        Text(
-          detail,
-          key: countKey,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 10),
-        LinearProgressIndicator(
-          value: value,
-          minHeight: 6,
-          borderRadius: BorderRadius.circular(8),
-          backgroundColor: const Color(0xFF465682),
-          color: duasAccent,
-        ),
-      ],
-    ),
   );
 }
 
@@ -377,18 +326,24 @@ class DuasVolumeScreen extends StatelessWidget {
             final explored = volume.lessons
                 .where((l) => saved[l.id]?.explored ?? false)
                 .length;
+            final next = volume.lessons.indexWhere(
+              (l) => !(saved[l.id]?.explored ?? false),
+            );
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
               children: [
                 Reveal(
                   index: 0,
-                  child: _Hero(
-                    eyebrow:
-                        'VOLUME ${volume.number.toString().padLeft(2, '0')}',
+                  child: CourseJourneyHeader(
+                    world: JourneyWorld.duas,
                     title: volume.title,
-                    detail:
+                    progress:
                         '$explored of ${volume.lessons.length} duas explored',
                     value: explored / volume.lessons.length,
+                    action: next < 0 ? null : 'Play the next dua',
+                    onAction: next < 0
+                        ? null
+                        : () => _open(context, volume.lessons[next]),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -401,21 +356,29 @@ class DuasVolumeScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 18),
-                for (var i = 0; i < volume.lessons.length; i++) ...[
+                for (final (i, lesson) in volume.lessons.indexed)
                   Reveal(
                     index: i + 1,
-                    child: LockCorner(
-                      free: volume.number == 1 && volume.lessons[i].number == 1,
-                      child: _LessonCard(
-                        lesson: volume.lessons[i],
-                        status: _status(saved[volume.lessons[i].id]),
-                        done: saved[volume.lessons[i].id]?.explored ?? false,
-                        onTap: () => _open(context, volume.lessons[i]),
+                    child: JourneyStop(
+                      number: lesson.number,
+                      first: i == 0,
+                      last: i == volume.lessons.length - 1,
+                      completed: saved[lesson.id]?.explored ?? false,
+                      current: i == next,
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: LockCorner(
+                          free: volume.number == 1 && lesson.number == 1,
+                          child: _LessonCard(
+                            lesson: lesson,
+                            status: _status(saved[lesson.id]),
+                            done: saved[lesson.id]?.explored ?? false,
+                            onTap: () => _open(context, lesson),
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                ],
               ],
             );
           },
@@ -675,12 +638,7 @@ class _DuaLessonScreenState extends State<DuaLessonScreen> {
                     ],
                   ),
                 ),
-                LinearProgressIndicator(
-                  value: (_progress.step + 1) / duaSteps.length,
-                  minHeight: 3,
-                  color: duasAccent,
-                  backgroundColor: const Color(0xFFE5E9F0),
-                ),
+                MissionSteps(step: _progress.step, count: duaSteps.length),
               ],
               Expanded(
                 // Not lazy: a lesson page is short and should be built whole.

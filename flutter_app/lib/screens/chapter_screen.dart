@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import '../app_theme.dart';
 import '../data/app_repository.dart';
 import '../domain.dart';
+import 'book_cover.dart';
 import 'book_reader.dart';
+import 'ui_kit.dart' show displayStyle;
 
 class ChapterScreen extends StatefulWidget {
   const ChapterScreen({
@@ -35,6 +37,14 @@ class _ChapterScreenState extends State<ChapterScreen> {
     super.initState();
     _load();
   }
+
+  void _readStory() => Navigator.push<void>(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) =>
+          BookReaderScreen(book: widget.book, chapter: widget.chapter),
+    ),
+  );
 
   @override
   void dispose() {
@@ -187,35 +197,74 @@ class _ChapterScreenState extends State<ChapterScreen> {
   );
   Widget _content() {
     final chapter = widget.chapter;
+    final accent = bookAccent(widget.book);
     final readOnly = _approved || _saving;
     final dayAllowed = editableDay(widget.learner, _day, DateTime.now());
     var row = 0;
     return ListView(
       padding: const EdgeInsets.all(22),
       children: [
-        Text(
-          'READ · REFLECT · PRACTISE',
-          style: const TextStyle(
-            color: brandPink,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1.5,
-            fontSize: 11,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Text(chapter.title, style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 20),
-        OutlinedButton.icon(
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute<void>(
-              builder: (_) =>
-                  BookReaderScreen(book: widget.book, chapter: chapter),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                brandNavy,
+                Color.alphaBlend(accent.withValues(alpha: .65), brandNavy),
+              ],
             ),
           ),
-          icon: const Icon(Icons.menu_book_outlined),
-          label: Text(
-            'Read story · pages ${chapter.pageStart}–${chapter.pageEnd}',
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    BookCover(book: widget.book, height: 100),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.book.title,
+                            style: const TextStyle(
+                              color: Color(0xFFFFD2A5),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            chapter.title,
+                            style: displayStyle(
+                              24,
+                              color: Colors.white,
+                              height: 1.1,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                FilledButton.icon(
+                  onPressed: _readStory,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFFFE4B8),
+                    foregroundColor: brandNavy,
+                    minimumSize: const Size(0, 48),
+                  ),
+                  icon: const Icon(Icons.menu_book_rounded),
+                  label: Text(
+                    'Read story · pages ${chapter.pageStart}–${chapter.pageEnd}',
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 24),
@@ -229,7 +278,12 @@ class _ChapterScreenState extends State<ChapterScreen> {
             ),
           ),
         const SizedBox(height: 12),
-        Text('Think about it', style: Theme.of(context).textTheme.titleLarge),
+        const _ChapterBanner(
+          title: 'Think about it',
+          icon: Icons.edit_note_rounded,
+          accent: Color(0xFF9F265A),
+          background: Color(0xFFFBE6EF),
+        ),
         const SizedBox(height: 12),
         Text(chapter.question, style: Theme.of(context).textTheme.bodyLarge),
         const SizedBox(height: 14),
@@ -247,9 +301,11 @@ class _ChapterScreenState extends State<ChapterScreen> {
           onChanged: (_) => setState(() => _dirty = true),
         ),
         const SizedBox(height: 24),
-        Text(
-          'My weekly practice',
-          style: Theme.of(context).textTheme.titleLarge,
+        const _ChapterBanner(
+          title: 'My weekly practice',
+          icon: Icons.calendar_month_rounded,
+          accent: Color(0xFF246854),
+          background: Color(0xFFE4F2EA),
         ),
         const SizedBox(height: 12),
         DropdownButtonFormField<int>(
@@ -287,10 +343,16 @@ class _ChapterScreenState extends State<ChapterScreen> {
         const SizedBox(height: 18),
         for (final section in chapter.sections) ...[
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Text(
-              section.title,
-              style: const TextStyle(fontWeight: FontWeight.w800, color: ink),
+            padding: const EdgeInsets.only(top: 8, bottom: 10),
+            child: _ChapterBanner(
+              title: section.title.trim().replaceFirst(RegExp(r':$'), ''),
+              icon: Icons.task_alt_rounded,
+              accent: accent,
+              background: Color.alphaBlend(
+                accent.withValues(alpha: .09),
+                Colors.white,
+              ),
+              compact: true,
             ),
           ),
           for (final question in section.questions)
@@ -362,4 +424,54 @@ class _ChapterScreenState extends State<ChapterScreen> {
       ),
     );
   }
+}
+
+class _ChapterBanner extends StatelessWidget {
+  const _ChapterBanner({
+    required this.title,
+    required this.icon,
+    required this.accent,
+    required this.background,
+    this.compact = false,
+  });
+
+  final String title;
+  final IconData icon;
+  final Color accent, background;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: background,
+      borderRadius: BorderRadius.circular(compact ? 14 : 20),
+      border: Border.all(color: accent.withValues(alpha: .15)),
+    ),
+    child: Padding(
+      padding: EdgeInsets.all(compact ? 8 : 12),
+      child: Row(
+        children: [
+          Container(
+            width: compact ? 32 : 44,
+            height: compact ? 32 : 44,
+            decoration: BoxDecoration(
+              color: accent,
+              borderRadius: BorderRadius.circular(compact ? 9 : 13),
+            ),
+            child: Icon(icon, color: Colors.white, size: compact ? 18 : 25),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                title,
+                style: displayStyle(compact ? 16 : 20, color: accent),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

@@ -19,8 +19,8 @@ class PaidGate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (free) return child;
     final e = Entitlement.instance;
+    if (free || e.coursesFree) return child;
     e.start();
     return ListenableBuilder(
       listenable: e,
@@ -36,31 +36,61 @@ class PaidGate extends StatelessWidget {
 /// "Unlock every journey": what the subscription gives, the plans from
 /// Google Play, a grown-up check before buying, and Restore.
 class PaywallScreen extends StatefulWidget {
-  const PaywallScreen({super.key});
+  const PaywallScreen({super.key, this.forLearningJourney = false});
+
+  final bool forLearningJourney;
   @override
   State<PaywallScreen> createState() => _PaywallScreenState();
 }
 
 class _PaywallScreenState extends State<PaywallScreen> {
-  String? _picked;
+  PlanOffer? _picked;
+  final _entitlement = Entitlement.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.forLearningJourney) {
+      _entitlement.addListener(_returnAfterUnlock);
+    }
+  }
+
+  @override
+  void dispose() {
+    if (widget.forLearningJourney) {
+      _entitlement.removeListener(_returnAfterUnlock);
+    }
+    super.dispose();
+  }
+
+  void _returnAfterUnlock() {
+    if (!_entitlement.active) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          _entitlement.active &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.of(context).pop();
+      }
+    });
+  }
 
   Future<void> _buy(PlanOffer plan) async {
     if (!await askAGrownUp(context) || !mounted) return;
-    await Entitlement.instance.buy(plan);
+    await _entitlement.buy(plan);
   }
 
   @override
   Widget build(BuildContext context) => Directionality(
     textDirection: AppLanguage.instance.direction,
     child: ListenableBuilder(
-      listenable: Entitlement.instance,
+      listenable: _entitlement,
       builder: (context, _) {
-        final e = Entitlement.instance;
+        final e = _entitlement;
         final offers = e.offers;
-        final picked =
-            offers.where((o) => o.id == _picked).firstOrNull ??
-            offers.where((o) => o.yearly).firstOrNull ??
-            offers.firstOrNull;
+        final picked = offers.contains(_picked)
+            ? _picked
+            : offers.where((o) => o.yearly).firstOrNull ?? offers.firstOrNull;
+        final journeyUnlocked = widget.forLearningJourney && e.active;
         return Scaffold(
           key: const Key('paywall'),
           backgroundColor: canvas,
@@ -72,18 +102,19 @@ class _PaywallScreenState extends State<PaywallScreen> {
                   child: ListView(
                     padding: EdgeInsets.zero,
                     children: [
-                      const _Header(),
+                      _Header(forLearningJourney: widget.forLearningJourney),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            for (final (icon, color, en, ur) in _benefits)
-                              _Benefit(
-                                icon: icon,
-                                color: color,
-                                text: tr(en, ur),
-                              ),
+                            if (!widget.forLearningJourney)
+                              for (final (icon, color, en, ur) in _benefits)
+                                _Benefit(
+                                  icon: icon,
+                                  color: color,
+                                  text: tr(en, ur),
+                                ),
                             const SizedBox(height: 14),
                             if (!e.storeAvailable)
                               _Notice(
@@ -95,16 +126,16 @@ class _PaywallScreenState extends State<PaywallScreen> {
                             else if (offers.isEmpty)
                               _Notice(
                                 tr(
-                                  'Loading plans from Google Play…',
-                                  'گوگل پلے سے پلان لوڈ ہو رہے ہیں…',
+                                  'No subscription plans are available from Google Play right now.',
+                                  'اس وقت گوگل پلے سے سبسکرپشن پلان دستیاب نہیں ہیں۔',
                                 ),
                               )
                             else
                               for (final o in offers)
                                 _PlanCard(
                                   offer: o,
-                                  selected: o.id == picked?.id,
-                                  onTap: () => setState(() => _picked = o.id),
+                                  selected: identical(o, picked),
+                                  onTap: () => setState(() => _picked = o),
                                 ),
                             if (e.error != null) ...[
                               const SizedBox(height: 8),
@@ -136,7 +167,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
                             borderRadius: BorderRadius.circular(16),
                           ),
                         ),
-                        onPressed: picked == null || e.busy
+                        onPressed: journeyUnlocked
+                            ? () => Navigator.of(context).pop()
+                            : picked == null || e.busy
                             ? null
                             : () => _buy(picked),
                         child: e.busy
@@ -149,7 +182,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
                                 ),
                               )
                             : Text(
-                                tr('Unlock everything', 'سب کچھ کھولیں'),
+                                journeyUnlocked
+                                    ? tr('Continue Journey', 'سفر جاری رکھیں')
+                                    : widget.forLearningJourney
+                                    ? tr('Unlock levels', 'لیول کھولیں')
+                                    : tr('Unlock everything', 'سب کچھ کھولیں'),
                                 style: const TextStyle(
                                   fontSize: 16.5,
                                   fontWeight: FontWeight.w800,
@@ -217,7 +254,9 @@ const _benefits = [
 ];
 
 class _Header extends StatelessWidget {
-  const _Header();
+  const _Header({required this.forLearningJourney});
+
+  final bool forLearningJourney;
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
@@ -275,15 +314,22 @@ class _Header extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           Text(
-            tr('Unlock every journey', 'ہر سفر کھولیں'),
+            forLearningJourney
+                ? tr('Unlock levels 51–1000', 'لیول 51–1000 کھولیں')
+                : tr('Unlock every journey', 'ہر سفر کھولیں'),
             style: displayStyle(27, color: Colors.white),
           ),
           const SizedBox(height: 6),
           Text(
-            tr(
-              'You tried the first lesson. Keep learning with all lessons, stories and missions.',
-              'آپ نے پہلا سبق آزما لیا۔ اب سارے اسباق، کہانیاں اور مشن کے ساتھ سیکھتے رہیں۔',
-            ),
+            forLearningJourney
+                ? tr(
+                    'The first 50 levels are free. A subscription opens the remaining 950 missions.',
+                    'پہلے 50 لیول مفت ہیں۔ سبسکرپشن سے باقی 950 مشن کھل جاتے ہیں۔',
+                  )
+                : tr(
+                    'You tried the first lesson. Keep learning with all lessons, stories and missions.',
+                    'آپ نے پہلا سبق آزما لیا۔ اب سارے اسباق، کہانیاں اور مشن کے ساتھ سیکھتے رہیں۔',
+                  ),
             style: TextStyle(
               color: Colors.white.withValues(alpha: .85),
               height: 1.45,

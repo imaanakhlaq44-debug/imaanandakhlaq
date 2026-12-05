@@ -1,3 +1,4 @@
+import '../course_journey.dart';
 import 'package:flutter/material.dart';
 import '../../app_theme.dart';
 import '../../screens/ui_kit.dart';
@@ -147,12 +148,7 @@ class _QuranPassageScreenState extends State<QuranPassageScreen> {
                       ],
                     ),
                   ),
-                  LinearProgressIndicator(
-                    value: (_step + 1) / 6,
-                    minHeight: 3,
-                    color: quranAccent,
-                    backgroundColor: const Color(0xFFE5E9F0),
-                  ),
+                  MissionSteps(step: _step, count: 6),
                   Expanded(
                     child: ListView(
                       controller: _scroll,

@@ -1,4 +1,5 @@
 import '../../billing/lock_badge.dart';
+import '../course_journey.dart';
 import '../../billing/paywall.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
@@ -193,48 +194,13 @@ class _Home extends StatelessWidget {
       children: [
         Reveal(
           index: 0,
-          child: Container(
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(
-              color: brandNavy,
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'HIFZ & RECITATION',
-                  style: TextStyle(
-                    color: Color(0xFFFFD6E7),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Listen, learn\nand remember',
-                  style: displayStyle(28, color: Colors.white, height: 1.1),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  practising == 0
-                      ? 'Begin with one short passage today.'
-                      : '$practising practised • ${due.length} to review today',
-                  key: const Key('quran-summary'),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
+          child: _NextStep(
+            c: c,
+            due: due,
+            progress: practising == 0
+                ? 'Begin with one short passage today.'
+                : '$practising practised • ${due.length} to review today',
           ),
-        ),
-        const SizedBox(height: 14),
-        Reveal(
-          index: 1,
-          child: _NextStep(c: c, due: due),
         ),
         const SizedBox(height: 14),
         Reveal(
@@ -342,7 +308,8 @@ class _Home extends StatelessWidget {
 }
 
 class _NextStep extends StatelessWidget {
-  const _NextStep({required this.c, required this.due});
+  const _NextStep({required this.c, required this.due, required this.progress});
+  final String progress;
   final QuranController c;
   final List<String> due;
   @override
@@ -378,36 +345,16 @@ class _NextStep extends StatelessWidget {
       button = 'Open Revision Garden';
       onTap = () => _push(context, QuranRevisionScreen(c: c));
     }
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: cardDecoration(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'ONE HELPFUL NEXT STEP',
-            style: TextStyle(
-              color: quranAccent,
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              letterSpacing: .8,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(title, style: displayStyle(22)),
-          const SizedBox(height: 4),
-          Text(body, style: const TextStyle(color: mutedInk, height: 1.4)),
-          const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              key: const Key('quran-next-step'),
-              onPressed: onTap,
-              child: Text(button),
-            ),
-          ),
-        ],
-      ),
+    return CourseJourneyHeader(
+      world: JourneyWorld.quran,
+      title: 'Listen, repeat and remember',
+      progress: progress,
+      progressKey: const Key('quran-summary'),
+      detailTitle: title,
+      detail: body,
+      action: button,
+      actionKey: const Key('quran-next-step'),
+      onAction: onTap,
     );
   }
 }
@@ -810,6 +757,9 @@ class QuranRoadScreen extends StatelessWidget {
     children: () {
       final d = c.data!;
       var i = 0;
+      final next = d.roadPassages
+          .where((p) => c.progress.of(p.id).mastery == null)
+          .firstOrNull;
       return [
         _intro(
           'Begin with Al-Fātiḥah and short surahs, then grow step by step. The Qur’an browser always stays in Juz 1–30 order.',
@@ -827,8 +777,20 @@ class QuranRoadScreen extends StatelessWidget {
                     '${phase.phase == 'Growing recall' ? ' Shown from the end of Juz 30 backwards, as the source allows.' : ''}',
               ),
             ),
-          for (final id in phase.passageIds)
-            _PassageRow(c: c, passage: d.passage(id), index: i++),
+          for (final (position, id) in phase.passageIds.indexed)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: JourneyStop(
+                number: position + 1,
+                first: position == 0,
+                last: position == phase.passageIds.length - 1,
+                completed:
+                    (c.progress.of(id).mastery?.index ?? -1) >=
+                    Mastery.independent.index,
+                current: id == next?.id,
+                child: _PassageRow(c: c, passage: d.passage(id), index: i++),
+              ),
+            ),
         ],
         _note('Source: ${d.source}, §10 Suggested learning order.'),
       ];

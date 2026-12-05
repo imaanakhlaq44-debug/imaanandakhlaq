@@ -1,4 +1,5 @@
 import '../../billing/lock_badge.dart';
+import '../course_journey.dart';
 import '../../billing/paywall.dart';
 import '../../screens/story_cards.dart';
 import '../../audio/voice.dart';
@@ -242,6 +243,9 @@ class _SalahCourseScreenState extends State<SalahCourseScreen> {
       (m) => !(_progress[m.id]?.explored ?? false),
       orElse: () => core.first,
     );
+    final routes = {
+      for (final world in data.worlds) world.id: data.missionsIn(world.id),
+    };
     var reveal = 0;
     return ListView(
       key: const Key('salah-mission-list'),
@@ -306,8 +310,19 @@ class _SalahCourseScreenState extends State<SalahCourseScreen> {
           const SizedBox(height: 22),
           _worldHeader(w),
           const SizedBox(height: 10),
-          for (final m in data.missionsIn(w.id))
-            Reveal(index: reveal++, child: _missionTile(m)),
+          for (final (i, m) in routes[w.id]!.indexed)
+            Reveal(
+              index: reveal++,
+              child: JourneyStop(
+                number: i + 1,
+                first: i == 0,
+                last: i == routes[w.id]!.length - 1,
+                completed: _progress[m.id]?.explored ?? false,
+                current:
+                    m.id == next.id && !(_progress[m.id]?.explored ?? false),
+                child: _missionTile(m),
+              ),
+            ),
         ],
         const SizedBox(height: 10),
         Text(
@@ -326,78 +341,16 @@ class _SalahCourseScreenState extends State<SalahCourseScreen> {
     );
   }
 
-  Widget _hero(int done, int total, SalahMission next) => Container(
-    padding: const EdgeInsets.all(22),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(26),
-      gradient: const LinearGradient(
-        colors: [brandNavy, Color(0xFF4B3A93), salahAccent],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'MY SALAH JOURNEY',
-          style: TextStyle(
-            color: Color(0xFFE3D9FF),
-            fontSize: 12,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Learn with care\nand confidence',
-          style: displayStyle(29, color: Colors.white, height: 1.12),
-        ),
-        const SizedBox(height: 14),
-        Text(
-          '$done of $total missions explored',
-          key: const Key('salah-progress-count'),
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 8),
-        LinearProgressIndicator(
-          value: done / total,
-          minHeight: 6,
-          borderRadius: BorderRadius.circular(8),
-          backgroundColor: Colors.white.withValues(alpha: .2),
-          color: const Color(0xFFFFC9DE),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Plus 2 optional advanced missions',
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: .8),
-            fontSize: 12.5,
-          ),
-        ),
-        const SizedBox(height: 16),
-        Pressable(
-          child: FilledButton.icon(
-            key: const Key('salah-next-mission'),
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: brandNavy,
-              minimumSize: const Size(48, 48),
-            ),
-            onPressed: () => _open(next),
-            icon: const Icon(Icons.play_arrow_rounded),
-            label: Text(
-              '${next.id} • ${next.title}',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ),
-      ],
-    ),
+  Widget _hero(int done, int total, SalahMission next) => CourseJourneyHeader(
+    world: JourneyWorld.salah,
+    title: 'My Salah Journey',
+    progress: '$done of $total missions explored',
+    progressKey: const Key('salah-progress-count'),
+    value: done / total,
+    detail: 'Learn the steps · Practise · Reflect',
+    action: '${next.id} • ${next.title}',
+    actionKey: const Key('salah-next-mission'),
+    onAction: () => _open(next),
   );
 
   Widget _tool({
@@ -707,12 +660,7 @@ class _SalahMissionScreenState extends State<SalahMissionScreen> {
                     ],
                   ),
                 ),
-                LinearProgressIndicator(
-                  value: (_progress.step + 1) / _steps.length,
-                  minHeight: 3,
-                  color: salahAccent,
-                  backgroundColor: const Color(0xFFE5E9F0),
-                ),
+                MissionSteps(step: _progress.step, count: _steps.length),
               ],
               Expanded(
                 child: ListView(

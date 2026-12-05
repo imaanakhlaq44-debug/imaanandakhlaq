@@ -1,4 +1,5 @@
 import '../../billing/lock_badge.dart';
+import '../course_journey.dart';
 import '../../billing/paywall.dart';
 import '../../audio/voice.dart';
 import 'package:imaan_akhlaq/rewards/reward_widgets.dart';
@@ -86,7 +87,7 @@ class _IbrahCourseScreenState extends State<IbrahCourseScreen> {
                 builder: (context, _) => ListView(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
                   children: [
-                    _Hero(volumes: _volumes!, progress: _progress.progress),
+                    _journeyHeader(),
                     const SizedBox(height: 18),
                     for (var i = 0; i < _volumes!.length; i++)
                       Reveal(
@@ -96,14 +97,7 @@ class _IbrahCourseScreenState extends State<IbrahCourseScreen> {
                           child: _VolumeCard(
                             summary: _volumes![i],
                             progress: _progress.progress,
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => IbrahVolumeScreen(
-                                  summary: _volumes![i],
-                                  progress: _progress,
-                                ),
-                              ),
-                            ),
+                            onTap: () => _openVolume(_volumes![i]),
                           ),
                         ),
                       ),
@@ -133,61 +127,33 @@ class _IbrahCourseScreenState extends State<IbrahCourseScreen> {
       ),
     ),
   );
-}
+  void _openVolume(IbrahVolumeSummary summary) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => IbrahVolumeScreen(summary: summary, progress: _progress),
+    ),
+  );
 
-class _Hero extends StatelessWidget {
-  const _Hero({required this.volumes, required this.progress});
-  final List<IbrahVolumeSummary> volumes;
-  final IbrahProgress progress;
-  @override
-  Widget build(BuildContext context) {
+  Widget _journeyHeader() {
+    final volumes = _volumes!;
+    final progress = _progress.progress;
     final total = volumes.fold<int>(0, (a, v) => a + v.missions);
     final done = volumes.fold<int>(
       0,
       (a, v) => a + progress.missionsDone(v.id),
     );
-    return Container(
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        color: brandNavy,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'ʿIBRAH JUNIOR • QISAS-UL-NABIYEEN',
-            style: TextStyle(
-              color: Color(0xFFFFD6E7),
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            '${volumes.length} Prophets.\nStories to live by.',
-            style: displayStyle(28, color: Colors.white, height: 1.15),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            '$done of $total missions explored',
-            key: const Key('ibrah-progress-count'),
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 10),
-          LinearProgressIndicator(
-            value: total == 0 ? 0 : done / total,
-            minHeight: 6,
-            borderRadius: BorderRadius.circular(8),
-            backgroundColor: const Color(0xFF465682),
-            color: brandPink,
-          ),
-        ],
-      ),
+    final next = volumes.firstWhere(
+      (v) => progress.missionsDone(v.id) < v.missions,
+      orElse: () => volumes.first,
+    );
+    return CourseJourneyHeader(
+      world: JourneyWorld.ibrah,
+      title: 'Stories to live by',
+      progress: '$done of $total missions explored',
+      progressKey: const Key('ibrah-progress-count'),
+      value: total == 0 ? 0 : done / total,
+      detail: 'Read a story · Find the lesson · Review',
+      action: 'Open volume ${next.number}',
+      onAction: () => _openVolume(next),
     );
   }
 }
@@ -348,6 +314,12 @@ class _IbrahVolumeScreenState extends State<IbrahVolumeScreen> {
                   listenable: widget.progress,
                   builder: (context, _) {
                     final p = widget.progress.progress;
+                    final nextStory = v.stories.indexWhere(
+                      (s) => !p.storyRead(v.id, s.id),
+                    );
+                    final nextMission = v.missions.indexWhere(
+                      (m) => !p.mission(v.id, m.id).done,
+                    );
                     return ListView(
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
                       children: [
@@ -358,23 +330,30 @@ class _IbrahVolumeScreenState extends State<IbrahVolumeScreen> {
                           '${p.storiesDone(v.id)} of ${v.stories.length} read',
                         ),
                         const SizedBox(height: 10),
-                        for (final s in v.stories)
-                          LockCorner(
-                            free: v.number == 1 && s.number == 1,
-                            child: _Row(
-                              key: Key('ibrah-story-${s.number}'),
-                              leading: '${s.number}',
-                              title: s.title,
-                              subtitle: s.subtitle ?? 'Imaan & Akhlaq story',
-                              done: p.storyRead(v.id, s.id),
-                              icon: Icons.menu_book_outlined,
-                              onTap: () => _push(
-                                PaidGate(
-                                  free: v.number == 1 && s.number == 1,
-                                  child: IbrahStoryScreen(
-                                    volume: v,
-                                    story: s,
-                                    progress: widget.progress,
+                        for (final (i, s) in v.stories.indexed)
+                          JourneyStop(
+                            number: s.number,
+                            first: i == 0,
+                            last: i == v.stories.length - 1,
+                            completed: p.storyRead(v.id, s.id),
+                            current: i == nextStory,
+                            child: LockCorner(
+                              free: v.number == 1 && s.number == 1,
+                              child: _Row(
+                                key: Key('ibrah-story-${s.number}'),
+                                leading: '${s.number}',
+                                title: s.title,
+                                subtitle: s.subtitle ?? 'Imaan & Akhlaq story',
+                                done: p.storyRead(v.id, s.id),
+                                icon: Icons.menu_book_outlined,
+                                onTap: () => _push(
+                                  PaidGate(
+                                    free: v.number == 1 && s.number == 1,
+                                    child: IbrahStoryScreen(
+                                      volume: v,
+                                      story: s,
+                                      progress: widget.progress,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -386,26 +365,33 @@ class _IbrahVolumeScreenState extends State<IbrahVolumeScreen> {
                           '${p.missionsDone(v.id)} of ${v.missions.length} explored',
                         ),
                         const SizedBox(height: 10),
-                        for (final m in v.missions)
-                          LockCorner(
-                            free: v.number == 1 && m.story == 1,
-                            child: _Row(
-                              key: Key('ibrah-mission-${m.number}'),
-                              leading: '${m.number}',
-                              title: m.title,
-                              subtitle: _missionStatus(
-                                p.mission(v.id, m.id),
-                                m,
-                              ),
-                              done: p.mission(v.id, m.id).done,
-                              icon: Icons.flag_outlined,
-                              onTap: () => _push(
-                                PaidGate(
-                                  free: v.number == 1 && m.story == 1,
-                                  child: IbrahMissionScreen(
-                                    volume: v,
-                                    mission: m,
-                                    progress: widget.progress,
+                        for (final (i, m) in v.missions.indexed)
+                          JourneyStop(
+                            number: m.number,
+                            first: i == 0,
+                            last: i == v.missions.length - 1,
+                            completed: p.mission(v.id, m.id).done,
+                            current: i == nextMission,
+                            child: LockCorner(
+                              free: v.number == 1 && m.story == 1,
+                              child: _Row(
+                                key: Key('ibrah-mission-${m.number}'),
+                                leading: '${m.number}',
+                                title: m.title,
+                                subtitle: _missionStatus(
+                                  p.mission(v.id, m.id),
+                                  m,
+                                ),
+                                done: p.mission(v.id, m.id).done,
+                                icon: Icons.flag_outlined,
+                                onTap: () => _push(
+                                  PaidGate(
+                                    free: v.number == 1 && m.story == 1,
+                                    child: IbrahMissionScreen(
+                                      volume: v,
+                                      mission: m,
+                                      progress: widget.progress,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1049,12 +1035,7 @@ class _IbrahMissionScreenState extends State<IbrahMissionScreen> {
                     ],
                   ),
                 ),
-                LinearProgressIndicator(
-                  value: (_p.step + 1) / 4,
-                  minHeight: 3,
-                  color: ibrahAccent,
-                  backgroundColor: const Color(0xFFE5E9F0),
-                ),
+                MissionSteps(step: _p.step, count: 4),
               ],
               Expanded(
                 child: ListView(

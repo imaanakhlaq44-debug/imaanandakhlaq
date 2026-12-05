@@ -93,7 +93,7 @@ class AmanpurMapBanner extends StatelessWidget {
   );
 }
 
-enum AmanpurStopStatus { complete, review, next, practice }
+enum AmanpurStopStatus { complete, review, next, practice, locked }
 
 class AmanpurMapStop extends StatelessWidget {
   const AmanpurMapStop({
@@ -122,11 +122,13 @@ class AmanpurMapStop extends StatelessWidget {
     final active = status == AmanpurStopStatus.next;
     final complete = status == AmanpurStopStatus.complete;
     final review = status == AmanpurStopStatus.review;
+    final locked = status == AmanpurStopStatus.locked;
     final accent = switch (status) {
       AmanpurStopStatus.next => journeyPink,
       AmanpurStopStatus.complete => journeyNavy,
       AmanpurStopStatus.review => const Color(0xFF94500B),
       AmanpurStopStatus.practice => const Color(0xFF45624B),
+      AmanpurStopStatus.locked => const Color(0xFF5D655F),
     };
     return LayoutBuilder(
       builder: (context, bounds) {
@@ -141,7 +143,11 @@ class AmanpurMapStop extends StatelessWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: active || complete ? accent : const Color(0xFFFFF7E5),
+                color: active || complete
+                    ? accent
+                    : locked
+                    ? const Color(0xFFE9EDE6)
+                    : const Color(0xFFFFF7E5),
                 border: Border.all(color: Colors.white, width: active ? 4 : 3),
                 boxShadow: [
                   BoxShadow(
@@ -163,7 +169,9 @@ class AmanpurMapStop extends StatelessWidget {
             ),
           ),
         );
-        final caption = checkpoint
+        final caption = locked
+            ? statusLabel
+            : checkpoint
             ? checkpointLabel
             : active || review
             ? statusLabel
@@ -178,7 +186,9 @@ class AmanpurMapStop extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                 decoration: BoxDecoration(
-                  color: active
+                  color: locked
+                      ? const Color(0xFFE9EDE6)
+                      : active
                       ? const Color(0xFFFFE7F1)
                       : const Color(0xFFFFFCED),
                   border: Border.all(
@@ -194,20 +204,31 @@ class AmanpurMapStop extends StatelessWidget {
                       title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: journeyNavy,
+                      style: TextStyle(
+                        color: locked ? accent : journeyNavy,
                         fontWeight: FontWeight.w800,
                         fontSize: 12.5,
                       ),
                     ),
                     if (caption != null)
-                      Text(
-                        caption,
-                        style: TextStyle(
-                          color: accent,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 11,
-                        ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (locked) ...[
+                            Icon(Icons.lock_rounded, size: 12, color: accent),
+                            const SizedBox(width: 4),
+                          ],
+                          Flexible(
+                            child: Text(
+                              caption,
+                              style: TextStyle(
+                                color: accent,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                   ],
                 ),
@@ -226,6 +247,7 @@ class AmanpurMapStop extends StatelessWidget {
             label: '$number, $title, $statusLabel',
             excludeSemantics: true,
             button: true,
+            enabled: onTap != null,
             onTap: onTap,
             child: Material(
               color: Colors.transparent,

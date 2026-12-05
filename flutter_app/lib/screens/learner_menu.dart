@@ -41,6 +41,7 @@ class LearnerMenu extends StatelessWidget {
     this.learner,
     this.onProgress,
     this.onSignOut,
+    this.onDeleteAccount,
     this.onSignIn,
     this.onCreateAccount,
     this.onChooseSection,
@@ -50,6 +51,9 @@ class LearnerMenu extends StatelessWidget {
   final Profile? learner;
   final VoidCallback? onProgress, onSignOut, onSignIn, onCreateAccount;
   final VoidCallback? onChooseSection;
+
+  /// Deletes the signed-in account (shown only when it may delete itself).
+  final VoidCallback? onDeleteAccount;
 
   /// Opens a link; tests replace it.
   final Future<void> Function(String url)? openLink;
@@ -127,7 +131,9 @@ class LearnerMenu extends StatelessWidget {
               _ProfileCard(
                 learner: learner!,
                 member: Entitlement.instance.active,
-                onPlan: () => _push(context, const PaywallScreen()),
+                onPlan: Entitlement.instance.coursesFree
+                    ? null
+                    : () => _push(context, const PaywallScreen()),
               ),
               _Section(tr('My learning', 'میری پڑھائی')),
               if (onProgress != null)
@@ -248,6 +254,14 @@ class LearnerMenu extends StatelessWidget {
                 label: tr('Individual or School', 'انفرادی یا اسکول'),
                 onTap: () => _then(context, onChooseSection!),
               ),
+            if (onDeleteAccount != null)
+              _Item(
+                key: const Key('menu-delete-account'),
+                icon: Icons.person_remove_outlined,
+                label: tr('Delete account', 'اکاؤنٹ حذف کریں'),
+                color: const Color(0xFFB4435C),
+                onTap: () => _then(context, onDeleteAccount!),
+              ),
             if (onSignOut != null)
               _Item(
                 key: const Key('menu-sign-out'),
@@ -272,7 +286,7 @@ class _ProfileCard extends StatelessWidget {
   });
   final Profile learner;
   final bool member;
-  final VoidCallback onPlan;
+  final VoidCallback? onPlan;
   @override
   Widget build(BuildContext context) {
     final initial = learner.name.trim().isEmpty
@@ -366,78 +380,81 @@ class _ProfileCard extends StatelessWidget {
               ],
             ),
           ),
-          const Divider(height: 1, color: Color(0xFFF1E8E2)),
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              key: const Key('menu-plan'),
-              onTap: onPlan,
-              borderRadius: const BorderRadius.vertical(
-                bottom: Radius.circular(22),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: (member ? const Color(0xFF2E9E6B) : brandOrange)
-                            .withValues(alpha: .13),
-                        shape: BoxShape.circle,
+          if (onPlan != null) ...[
+            const Divider(height: 1, color: Color(0xFFF1E8E2)),
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                key: const Key('menu-plan'),
+                onTap: onPlan,
+                borderRadius: const BorderRadius.vertical(
+                  bottom: Radius.circular(22),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color:
+                              (member ? const Color(0xFF2E9E6B) : brandOrange)
+                                  .withValues(alpha: .13),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          member
+                              ? Icons.verified_rounded
+                              : Icons.lock_open_rounded,
+                          size: 20,
+                          color: member
+                              ? const Color(0xFF2E9E6B)
+                              : const Color(0xFFD9822B),
+                        ),
                       ),
-                      child: Icon(
-                        member
-                            ? Icons.verified_rounded
-                            : Icons.lock_open_rounded,
-                        size: 20,
-                        color: member
-                            ? const Color(0xFF2E9E6B)
-                            : const Color(0xFFD9822B),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            tr('Subscription', 'سبسکرپشن'),
-                            style: const TextStyle(
-                              color: Color(0xFF6B7488),
-                              fontSize: 12,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              tr('Subscription', 'سبسکرپشن'),
+                              style: const TextStyle(
+                                color: Color(0xFF6B7488),
+                                fontSize: 12,
+                              ),
                             ),
-                          ),
-                          Text(
-                            member
-                                ? tr(
-                                    'Member · all journeys open',
-                                    'ممبر · سب سفر کھلے ہیں',
-                                  )
-                                : tr(
-                                    'Free plan · unlock all journeys',
-                                    'مفت · سب سفر کھولیں',
-                                  ),
-                            key: const Key('menu-plan-status'),
-                            style: const TextStyle(
-                              color: brandNavy,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
+                            Text(
+                              member
+                                  ? tr(
+                                      'Member · all journeys open',
+                                      'ممبر · سب سفر کھلے ہیں',
+                                    )
+                                  : tr(
+                                      'Free plan · unlock all journeys',
+                                      'مفت · سب سفر کھولیں',
+                                    ),
+                              key: const Key('menu-plan-status'),
+                              style: const TextStyle(
+                                color: brandNavy,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                    const Icon(
-                      Icons.chevron_right_rounded,
-                      color: Color(0xFF9AA1B2),
-                    ),
-                  ],
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        color: Color(0xFF9AA1B2),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );

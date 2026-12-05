@@ -13,8 +13,8 @@ class LockCorner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (free) return child;
     final e = Entitlement.instance;
+    if (free || e.coursesFree) return child;
     e.start();
     return ListenableBuilder(
       listenable: e,

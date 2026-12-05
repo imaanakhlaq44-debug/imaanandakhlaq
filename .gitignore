@@ -71,4 +71,5 @@ student_screen*
 !flutter_app/assets/images/**
 !flutter_app/test/goldens/*.png
 !flutter_app/android/app/src/main/res/**/*.png
+!flutter_app/ios/Runner/Assets.xcassets/**/*.png
 !flutter_app/web/**/*.png

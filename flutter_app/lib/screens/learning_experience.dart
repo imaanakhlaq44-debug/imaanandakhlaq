@@ -5,6 +5,7 @@ import '../data/catalog.dart';
 import '../data/checklist_cloud.dart';
 import '../data/learning_journey.dart';
 import '../domain.dart';
+import 'book_cover.dart';
 import 'hadith_screen.dart';
 import '../courses/registry.dart';
 import 'ui_kit.dart';
@@ -1492,15 +1493,6 @@ class _StatusChip extends StatelessWidget {
   }
 }
 
-/// Book cover colours, cycled.
-const _bookColors = [
-  [Color(0xFF2C4A7C), brandNavy],
-  [brandPink, Color(0xFFF07AA8)],
-  [brandOrange, Color(0xFFF2B05A)],
-  [successInk, Color(0xFF4CB98A)],
-  [Color(0xFF7B4FD6), Color(0xFFA788F0)],
-];
-
 class BookLibrary extends StatelessWidget {
   const BookLibrary({
     super.key,
@@ -1548,12 +1540,7 @@ class BookLibrary extends StatelessWidget {
           final i = index - 1;
           return Reveal(
             index: i,
-            child: _BookCard(
-              number: i + 1,
-              book: list[i],
-              colors: _bookColors[i % _bookColors.length],
-              onChapter: onChapter,
-            ),
+            child: _BookCard(book: list[i], onChapter: onChapter),
           );
         },
       );
@@ -1562,15 +1549,8 @@ class BookLibrary extends StatelessWidget {
 }
 
 class _BookCard extends StatefulWidget {
-  const _BookCard({
-    required this.number,
-    required this.book,
-    required this.colors,
-    required this.onChapter,
-  });
-  final int number;
+  const _BookCard({required this.book, required this.onChapter});
   final Book book;
-  final List<Color> colors;
   final void Function(Book, Chapter) onChapter;
   @override
   State<_BookCard> createState() => _BookCardState();
@@ -1593,8 +1573,8 @@ class _BookCardState extends State<_BookCard> {
 
   @override
   Widget build(BuildContext context) {
-    final accent = widget.colors.first;
     final book = widget.book;
+    final accent = bookAccent(book);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
       child: Container(
@@ -1614,86 +1594,56 @@ class _BookCardState extends State<_BookCard> {
           clipBehavior: Clip.antiAlias,
           child: Column(
             children: [
-              InkWell(
-                onTap: _toggle,
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Row(
-                    children: [
-                      // A small "cover" with the book number.
-                      Container(
-                        width: 58,
-                        height: 74,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          borderRadius: const BorderRadius.horizontal(
-                            left: Radius.circular(6),
-                            right: Radius.circular(14),
+              Ink(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [accent.withValues(alpha: .10), Colors.white],
+                  ),
+                ),
+                child: InkWell(
+                  onTap: _toggle,
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      children: [
+                        BookCover(book: book),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                book.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: displayStyle(17, height: 1.15),
+                              ),
+                              const SizedBox(height: 6),
+                              TagChip(
+                                '${book.chapters.length} chapters',
+                                color: accent,
+                              ),
+                            ],
                           ),
-                          gradient: LinearGradient(
-                            colors: widget.colors,
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: accent.withValues(alpha: .3),
-                              blurRadius: 10,
-                              offset: const Offset(2, 5),
-                            ),
-                          ],
                         ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.auto_stories_rounded,
-                              color: Colors.white,
-                              size: 22,
+                        AnimatedRotation(
+                          turns: _open ? .5 : 0,
+                          duration: const Duration(milliseconds: 200),
+                          child: Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: accent.withValues(alpha: .12),
+                              shape: BoxShape.circle,
                             ),
-                            Text(
-                              '${widget.number}',
-                              style: displayStyle(20, color: Colors.white),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              book.title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: displayStyle(17, height: 1.15),
-                            ),
-                            const SizedBox(height: 6),
-                            TagChip(
-                              '${book.chapters.length} chapters',
+                            child: Icon(
+                              Icons.keyboard_arrow_down_rounded,
                               color: accent,
                             ),
-                          ],
-                        ),
-                      ),
-                      AnimatedRotation(
-                        turns: _open ? .5 : 0,
-                        duration: const Duration(milliseconds: 200),
-                        child: Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: accent.withValues(alpha: .12),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            color: accent,
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1705,7 +1655,10 @@ class _BookCardState extends State<_BookCard> {
                     ? const SizedBox(width: double.infinity)
                     : Container(
                         width: double.infinity,
-                        color: brandCream,
+                        color: Color.alphaBlend(
+                          accent.withValues(alpha: .06),
+                          Colors.white,
+                        ),
                         padding: const EdgeInsets.symmetric(vertical: 6),
                         child: Column(
                           children: [

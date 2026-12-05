@@ -205,7 +205,7 @@ void main() {
       expect(find.byKey(const Key('salah-progress-count')), findsOneWidget);
       expect(find.text('0 of 28 missions explored'), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('salah-mission-P1')));
+      await tester.tap(find.byKey(const Key('salah-next-mission')));
       await tester.pumpAndSettle();
       await _playThrough(tester, data.missions.first, data);
       expect(store.data['P1']?.explored, isTrue);
@@ -221,6 +221,14 @@ void main() {
       await tester.tap(find.byKey(const Key('salah-next')));
       await tester.pumpAndSettle();
       expect(find.text('1 of 28 missions explored'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('salah-mission-P1')),
+        150,
+        scrollable: find.descendant(
+          of: find.byKey(const Key('salah-mission-list')),
+          matching: find.byType(Scrollable),
+        ),
+      );
       expect(find.text('Explored • You tried your action'), findsOneWidget);
     });
 

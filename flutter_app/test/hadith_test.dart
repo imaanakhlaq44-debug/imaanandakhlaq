@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:imaan_akhlaq/audio/voice.dart';
 import 'package:imaan_akhlaq/app_theme.dart';
+import 'package:imaan_akhlaq/courses/course_journey.dart';
 import 'package:imaan_akhlaq/data/hadith_course.dart';
 import 'package:imaan_akhlaq/screens/hadith_screen.dart';
 import 'package:imaan_akhlaq/screens/learning_experience.dart';
@@ -186,6 +187,24 @@ void main() {
       viewport(tester);
       final store = MemoryHadithStore();
       await boot(tester, store);
+      final sceneContext = tester.element(find.byType(CourseScene).first);
+      await tester.runAsync(() async {
+        await Future.wait([
+          precacheImage(
+            const AssetImage('assets/images/course-scenes.png'),
+            sceneContext,
+          ),
+          for (final guide in ['imaan', 'akhlaq'])
+            precacheImage(
+              ResizeImage(
+                AssetImage('assets/images/course-guide-$guide.png'),
+                width: 240,
+              ),
+              sceneContext,
+            ),
+        ]);
+      });
+      await tester.pumpAndSettle();
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/hadith-course.png'),
