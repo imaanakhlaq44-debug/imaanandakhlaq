@@ -48,7 +48,16 @@ Mac build service (Codemagic, GitHub Actions macOS runner) is required.
    and run `tool/configure-ios.py` on it. Keep it out of git (already in
    `ios/.gitignore`).
 
-## C. Build on the Mac
+## C. Build
+
+**Without a Mac (GitHub):** Actions → "iPhone build to TestFlight" → Run
+workflow (`.github/workflows/ios.yml`). It builds on a GitHub Mac, signs with
+an App Store Connect API key (Admin role; Xcode creates the distribution
+certificate and profile) and uploads to App Store Connect. Repository
+secrets: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY` (the .p8 text) and
+`FIREBASE_IOS_PLIST_BASE64`. The build number defaults to 100 + run number.
+
+**On a Mac:**
 
 ```sh
 cd flutter_app
@@ -59,7 +68,7 @@ open ios/Runner.xcworkspace   # Runner target → Signing & Capabilities → cho
 flutter build ipa --release \
   --dart-define-from-file=config/firebase.ios.local.json \
   --dart-define=LEARNING_JOURNEY_RELEASE=true \
-  --build-name=2.0.1 --build-number=65
+  --build-name=2.0.2 --build-number=65
 ```
 
 Upload `build/ios/ipa/*.ipa` with Transporter or Xcode Organizer, then send

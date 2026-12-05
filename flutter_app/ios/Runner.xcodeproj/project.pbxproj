@@ -384,6 +384,7 @@
 				);
 				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
 
+				DEVELOPMENT_TEAM = DQRJ5897QW;
 				PRODUCT_BUNDLE_IDENTIFIER = com.imaanakhlaq;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
@@ -565,6 +566,7 @@
 				);
 				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
 
+				DEVELOPMENT_TEAM = DQRJ5897QW;
 				PRODUCT_BUNDLE_IDENTIFIER = com.imaanakhlaq;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
@@ -589,6 +591,7 @@
 				);
 				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
 
+				DEVELOPMENT_TEAM = DQRJ5897QW;
 				PRODUCT_BUNDLE_IDENTIFIER = com.imaanakhlaq;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
