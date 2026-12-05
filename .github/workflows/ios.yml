@@ -41,7 +41,9 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.44.3
+          # google_sign_in_ios 6.4 (GoogleSignIn 10, which works with Firebase
+          # iOS SDK 13) needs Flutter 3.47+. Android and web stay on 3.44.3.
+          flutter-version: 3.50.1
           cache: true
 
       - name: Check the secrets are present
@@ -89,6 +91,7 @@ jobs:
       - name: Build the Flutter app (unsigned)
         run: |
           flutter pub get
+          flutter pub upgrade google_sign_in_ios
           flutter build ios --release --no-codesign \
             --dart-define-from-file=config/firebase.ios.local.json \
             --dart-define=LEARNING_JOURNEY_RELEASE=true \
