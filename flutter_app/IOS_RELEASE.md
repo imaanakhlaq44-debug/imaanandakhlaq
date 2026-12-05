@@ -21,9 +21,8 @@ Mac build service (Codemagic, GitHub Actions macOS runner) is required.
    Apple" on the iPhone sign-in and signup screens (Firebase Auth's
    `AppleAuthProvider`, no extra package), and the capability in
    `ios/Runner/Runner.entitlements`.
-   Apple is enabled in Firebase Authentication (5 Dec 2026).
-   **Still to do:** Apple Developer → Identifiers → `com.imaanakhlaq` → tick
-   "Sign in with Apple".
+   Apple is enabled in Firebase Authentication, and the App ID
+   `com.imaanakhlaq` is registered with Sign in with Apple (5 Dec 2026).
 3. **No purchases on iOS yet.** Billing only runs on Android
    (`entitlement.dart`) and courses are free (`coursesFree = true`), so the
    first iOS release has no paywall. If subscriptions are switched on later,
@@ -33,10 +32,12 @@ Mac build service (Codemagic, GitHub Actions macOS runner) is required.
 
 ## B. Accounts and console setup (owner does these)
 
-1. Apple Developer Program membership (USD 99/year), organisation account
-   preferred for an app aimed at children and schools (needs a D-U-N-S
-   number).
-2. App Store Connect: create the app with bundle ID `com.imaanakhlaq`.
+1. Apple Developer Program: DONE. Team IMAAN AND AKHLAQ TALKS (PRIVATE)
+   LIMITED (`DQRJ5897QW`); select this team for Runner signing in Xcode.
+2. App Store Connect: DONE (5 Dec 2026). App "Imaan Akhlaq Learning Hub",
+   bundle `com.imaanakhlaq`, SKU `imaanakhlaq-ios`, primary language
+   English (U.K.), Apple ID 6843332442. Still to do there: EU trader status
+   (Business section), and the store listing below.
 3. Firebase: DONE (5 Dec 2026). iOS app `com.imaanakhlaq` is registered
    (App ID `1:373650938167:ios:a8d6952d337d54990d22b2`), Google and Apple
    sign-in are enabled, and the plist includes the iOS OAuth `CLIENT_ID`.
