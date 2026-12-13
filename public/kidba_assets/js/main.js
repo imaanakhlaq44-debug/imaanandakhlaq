@@ -81,7 +81,9 @@ function updateActiveNav() {
   });
   navLinks.forEach(link => {
     link.classList.remove('active');
-    if (link.getAttribute('href') === `#${current}`) link.classList.add('active');
+    // with no section matched, current is '' and would match the dropdowns' href="#"
+    const href = link.getAttribute('href');
+    if (current && (href === `#${current}` || href === `/#${current}`)) link.classList.add('active');
   });
 }
 window.addEventListener('scroll', updateActiveNav, {

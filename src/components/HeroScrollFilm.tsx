@@ -83,9 +83,20 @@ const BEATS = [
   [timeP(37.9), 1.02, 'Animated Series', 'Imaan, Akhlaq and their families on screen: character stories for the whole household.', 'Watch Now', '/media/videos'],
 ]
 
+// One scroll gesture moves the film from one chapter to the next, so these are
+// the places it comes to rest: the top, each chapter's text once it has fully
+// come in, and the end.
+const STOPS = BEATS.map(([a, b], i) =>
+  i === 0 ? 0 : i === BEATS.length - 1 ? 1 : +((a as number) + 0.35 * ((b as number) - (a as number))).toFixed(5)
+)
+
 export const HeroScrollFilm = () => html`
 <style>
-  .film { position: relative; height: 1100vh; background: #0b1020; }
+  .film { position: relative; height: 700vh; background: #0b1020; }
+  /* The last screen of scroll is the hand-over: the Problem chapter slides up
+     over the stage while it sinks back, dims and rounds off. */
+  .film-stage { transform-origin: 50% 40%; will-change: transform; }
+  .film-fade { position: absolute; inset: 0; z-index: 6; background: #05070f; opacity: 0; pointer-events: none; }
   .film-stage {
     position: sticky; top: 0; height: 100vh; overflow: hidden;
     background: #0b1020;
@@ -153,7 +164,7 @@ export const HeroScrollFilm = () => html`
   .film-dots i.on { background: #E08020; transform: scale(1.65); }
 
   @media (max-width: 991px) {
-    .film { height: 1000vh; }
+    .film { height: 650vh; }
     /* The film is a band across the top on phones, so the text sits below it
        rather than on top of it — and the scrim only needs to cover that half. */
     .beat { padding: 0 7vw 9vh; }
@@ -199,6 +210,7 @@ export const HeroScrollFilm = () => html`
     </div>
 
     <div class="film-hint" id="filmHint">Scroll<span></span></div>
+    <div class="film-fade" id="filmFade"></div>
   </div>
 </section>
 
@@ -208,6 +220,7 @@ export const HeroScrollFilm = () => html`
   var BEATS = ${JSON.stringify(BEATS.map(b => [+(+b[0]).toFixed(5), +(+b[1]).toFixed(5)]))};
   var HOLD = ${HOLD}; // frames finish here; the rest of the scroll holds the last one
   var POS = ${JSON.stringify(FRAME_POS)}; // each frame's place along the scroll, 0..1
+  var STOPS = ${JSON.stringify(STOPS)}; // where one scroll gesture comes to rest
 
   var section = document.querySelector('.film');
   var canvas = document.getElementById('filmCanvas');
@@ -251,6 +264,21 @@ export const HeroScrollFilm = () => html`
   var stage = section.querySelector('.film-stage');
   var header = document.getElementById('siteHeader');
   var headH = -1;
+  // The next section slides up over the stage in the outro. It is parsed
+  // after this script runs, so it is looked up (and its overlap set) lazily,
+  // skipping the <script>/<style> tags in between.
+  var next = null, nextMt = null;
+  function syncNext() {
+    if (reduced) return;
+    if (!next) {
+      next = section.nextElementSibling;
+      while (next && /^(SCRIPT|STYLE)$/.test(next.tagName)) next = next.nextElementSibling;
+      if (!next) return;
+    }
+    var mt = -(window.innerHeight - (headH > 0 ? headH : 0)) + 'px';
+    if (mt !== nextMt) { next.style.marginTop = mt; nextMt = mt; }
+  }
+  var fade = document.getElementById('filmFade');
   function syncHeader() {
     if (reduced || !stage) return false;
     var hh = header ? header.offsetHeight : 0;
@@ -424,12 +452,24 @@ export const HeroScrollFilm = () => html`
   function update() {
     ticking = false;
     if (syncHeader()) fit();
+    syncNext();
     // The stage is stuck from when the section's top reaches the header until
     // its bottom reaches the bottom of the window.
     var off = headH > 0 ? headH : 0;
     var rect = section.getBoundingClientRect();
-    var total = section.offsetHeight - (window.innerHeight - off);
-    var p = total > 0 ? clamp01((off - rect.top) / total) : 0;
+    // far below the film there is nothing of it left to draw
+    if (rect.bottom < -window.innerHeight) return;
+    var outro = window.innerHeight - off;
+    var total = section.offsetHeight - (window.innerHeight - off) - outro;
+    var raw = off - rect.top;
+    var p = total > 0 ? clamp01(raw / total) : 0;
+    // Outro, 0..1 over the last screen: the film sinks back as the next
+    // chapter covers it.
+    var q = outro > 0 ? clamp01((raw - total) / outro) : 0;
+    var eq = q * q * (3 - 2 * q);
+    stage.style.transform = q > 0 ? 'scale(' + (1 - 0.12 * eq).toFixed(4) + ') translateY(' + (-4 * eq).toFixed(2) + 'vh)' : '';
+    stage.style.borderRadius = (28 * eq).toFixed(1) + 'px';
+    if (fade) fade.style.opacity = (0.8 * eq).toFixed(3);
     var i = frameFor(p);
     ensureWindow(i);
     paint(i);
@@ -457,6 +497,103 @@ export const HeroScrollFilm = () => html`
   ensureWindow(0);
 
   window.addEventListener('scroll', onScroll, { passive: true });
+  // the next section exists once the page is parsed: set the overlap then
+  document.addEventListener('DOMContentLoaded', update);
+
+  // ---- one gesture, one chapter -----------------------------------------
+  // Inside the film a wheel notch, a swipe or an arrow key does not scroll by
+  // its own amount: it plays the film on to the next chapter (or back to the
+  // previous one) and stops there. Past the last chapter, or above the first,
+  // the page scrolls as normal. Dragging the scrollbar still scrubs freely.
+  function scrollForP(p) {
+    var off = headH > 0 ? headH : 0;
+    var top = section.getBoundingClientRect().top + window.pageYOffset;
+    var total = section.offsetHeight - 2 * (window.innerHeight - off);
+    return top - off + p * total;
+  }
+  function currentP() {
+    var off = headH > 0 ? headH : 0;
+    var total = section.offsetHeight - 2 * (window.innerHeight - off);
+    return total > 0 ? (off - section.getBoundingClientRect().top) / total : 0;
+  }
+  // The stop to go to from here, or -1 to let the page scroll normally.
+  function nextStop(dir) {
+    // The header grows back when the page returns to the top, possibly after
+    // the last measurement: measure again, and allow a little slack above 0.
+    if (syncHeader()) fit();
+    var p = currentP();
+    if (p < -0.05 || p > 1.002) return -1; // not inside the film
+    if (p < 0) p = 0;
+    var EPS = 0.004;
+    if (dir > 0) { for (var i = 0; i < STOPS.length; i++) if (STOPS[i] > p + EPS) return i; }
+    else { for (var j = STOPS.length - 1; j >= 0; j--) if (STOPS[j] < p - EPS) return j; }
+    return -1;
+  }
+
+  var animating = false;
+  function ease2(x) { return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; }
+  function goTo(idx) {
+    var from = window.pageYOffset, to = scrollForP(STOPS[idx]);
+    var dur = Math.min(1500, 700 + Math.abs(STOPS[idx] - currentP()) * 2200);
+    var t0 = performance.now();
+    animating = true;
+    var root = document.documentElement, prevBehavior = root.style.scrollBehavior;
+    root.style.scrollBehavior = 'auto';
+    (function step(now) {
+      var k = clamp01((now - t0) / dur);
+      window.scrollTo(0, from + (to - from) * ease2(k));
+      if (k < 1) requestAnimationFrame(step);
+      else { animating = false; root.style.scrollBehavior = prevBehavior; }
+    })(t0);
+  }
+  // Trackpads send a long tail of wheel events for one flick; only a gesture
+  // that starts after the film has come to rest, after a short quiet gap, counts.
+  var lastWheel = 0, locked = false;
+  function gesture(dir, e) {
+    var now = performance.now();
+    var gap = now - lastWheel;
+    lastWheel = now;
+    if (animating || (locked && gap < 220)) { if (e.cancelable) e.preventDefault(); return; }
+    locked = false;
+    var idx = nextStop(dir);
+    if (idx < 0) return; // leave the film: normal scrolling
+    if (e.cancelable) e.preventDefault();
+    locked = true;
+    goTo(idx);
+  }
+  window.addEventListener('wheel', function (e) {
+    if (Math.abs(e.deltaY) < 2) return;
+    gesture(e.deltaY > 0 ? 1 : -1, e);
+  }, { passive: false });
+
+  var touchY = null;
+  window.addEventListener('touchstart', function (e) { touchY = e.touches[0].clientY; }, { passive: true });
+  window.addEventListener('touchmove', function (e) {
+    if (touchY === null) return;
+    var dy = touchY - e.touches[0].clientY;
+    if (animating || nextStop(dy > 0 ? 1 : -1) >= 0) { if (e.cancelable) e.preventDefault(); }
+  }, { passive: false });
+  window.addEventListener('touchend', function (e) {
+    if (touchY === null) return;
+    var dy = touchY - e.changedTouches[0].clientY;
+    touchY = null;
+    if (Math.abs(dy) < 30 || animating) return;
+    var idx = nextStop(dy > 0 ? 1 : -1);
+    if (idx >= 0) goTo(idx);
+  }, { passive: true });
+
+  window.addEventListener('keydown', function (e) {
+    var t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    var k = e.key;
+    var dir = (k === 'ArrowDown' || k === 'PageDown' || (k === ' ' && !e.shiftKey)) ? 1
+            : (k === 'ArrowUp' || k === 'PageUp' || (k === ' ' && e.shiftKey)) ? -1 : 0;
+    if (!dir) return;
+    if (animating) { e.preventDefault(); return; }
+    var idx = nextStop(dir);
+    if (idx >= 0) { e.preventDefault(); goTo(idx); }
+  });
+
   window.addEventListener('resize', function () {
     small = window.matchMedia('(max-width: 991px)').matches;
     fit(); update();

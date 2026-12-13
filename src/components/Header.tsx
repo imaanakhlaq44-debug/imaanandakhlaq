@@ -2,6 +2,60 @@ import { html } from 'hono/html';
 export const Header = () => html`
 <!-- ===== HEADER / NAVBAR ===== -->
 <style>
+  /* ── Menu links: soft pill on hover, a real chevron on the dropdowns ── */
+  .main-navbar .navbar-nav { gap: 4px; align-items: center; }
+  .main-navbar .navbar-nav .nav-link {
+    font-size: .95rem; font-weight: 700; letter-spacing: .1px;
+    padding: 9px 16px !important; border-radius: 999px;
+    color: #1E2D5A !important; background: transparent;
+    display: inline-flex; align-items: center; gap: 7px;
+    transition: color .25s, background .25s;
+  }
+  /* the theme's underline and Bootstrap's caret both used ::after and
+     drew a small pink smudge under each item; one chevron replaces them */
+  .main-navbar .navbar-nav .nav-link::after { display: none; }
+  .main-navbar .navbar-nav .dropdown-toggle::after {
+    display: inline-block; content: ''; position: static; margin: -3px 0 0; border: 0;
+    width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+    background: none; transform: rotate(45deg); opacity: .55; transition: transform .3s, opacity .3s, margin .3s;
+  }
+  .main-navbar .navbar-nav .nav-link:hover,
+  .main-navbar .navbar-nav .nav-item.dropdown:hover > .nav-link,
+  .main-navbar .navbar-nav .nav-link.show { color: #D63678 !important; background: #FDEEF4; }
+  .main-navbar .navbar-nav .nav-item.dropdown:hover > .dropdown-toggle::after,
+  .main-navbar .navbar-nav .dropdown-toggle.show::after { transform: rotate(-135deg); margin-top: 4px; opacity: 1; }
+  .main-navbar .navbar-nav .nav-link.active { color: #D63678 !important; }
+  .main-navbar .navbar-nav .nav-link.active::before {
+    content: ''; width: 6px; height: 6px; border-radius: 50%; background: linear-gradient(135deg, #D63678, #E08020);
+  }
+  .main-navbar .dropdown-item { border-radius: 8px; padding: 8px 14px; font-weight: 600; color: #1E2D5A; transition: background .2s, color .2s, padding .2s; }
+  .main-navbar .dropdown-item:hover { background: #FDEEF4; color: #D63678; padding-left: 18px; }
+
+  /* ── Login / Register: icon in a white disc, text, arrow that slides ── */
+  .main-navbar .btn-nav-cta {
+    position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 10px;
+    padding: 5px 18px 5px 5px !important; border-radius: 999px !important;
+    background: #1E2D5A; color: #fff !important; border: 0;
+    font-family: var(--f-head); font-size: .92rem; font-weight: 700; letter-spacing: .2px;
+    box-shadow: 0 6px 16px rgba(30,45,90,0.18); transition: transform .3s, box-shadow .3s, background .3s;
+  }
+  .main-navbar .btn-nav-cta::before {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; z-index: 0;
+    background: linear-gradient(135deg, #D63678, #E0602A); opacity: 0; transition: opacity .35s;
+  }
+  .main-navbar .btn-nav-cta > * { position: relative; z-index: 1; }
+  .main-navbar .btn-nav-cta .cta-ico {
+    width: 34px; height: 34px; border-radius: 50%; background: #fff; color: #D63678;
+    display: inline-flex; align-items: center; justify-content: center; font-size: .95rem;
+    transition: transform .45s cubic-bezier(.34,1.56,.64,1);
+  }
+  .main-navbar .btn-nav-cta .cta-arrow { font-size: .75rem; opacity: .7; transition: transform .3s, opacity .3s; }
+  .main-navbar .btn-nav-cta:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(214,54,120,0.32); }
+  .main-navbar .btn-nav-cta:hover::before { opacity: 1; }
+  .main-navbar .btn-nav-cta:hover .cta-ico { transform: rotate(-12deg) scale(1.06); }
+  .main-navbar .btn-nav-cta:hover .cta-arrow { transform: translateX(4px); opacity: 1; }
+  .main-navbar .btn-nav-cta:focus-visible { outline: 3px solid rgba(214,54,120,0.35); outline-offset: 3px; }
+
   @media all and (min-width: 992px) {
     .navbar .dropdown-menu {
       display: block;
@@ -60,22 +114,26 @@ export const Header = () => html`
               gap: 6px;
               margin-left: auto;
               margin-right: 10px;
-              padding: 7px 14px;
+              padding: 4px 14px 4px 4px;
               font-size: 0.82rem;
               font-weight: 700;
               border-radius: 999px;
-              background: linear-gradient(135deg, #D63678, #E08020);
+              background: #1E2D5A;
               color: #fff !important;
               text-decoration: none;
-              box-shadow: 0 3px 10px rgba(214, 54, 120, 0.3);
+              box-shadow: 0 4px 12px rgba(30, 45, 90, 0.2);
               white-space: nowrap;
             }
-            .btn-nav-cta-mobile i { font-size: 0.95rem; }
+            .btn-nav-cta-mobile .cta-ico {
+              width: 28px; height: 28px; border-radius: 50%; background: #fff; color: #D63678;
+              display: inline-flex; align-items: center; justify-content: center; font-size: .8rem;
+            }
+            .btn-nav-cta-mobile:active { background: linear-gradient(135deg, #D63678, #E0602A); }
             /* Hide the in-collapse desktop button on mobile to avoid duplication */
             #authButton { display: none !important; }
           }
           @media (max-width: 380px) {
-            .btn-nav-cta-mobile { padding: 6px 10px; font-size: 0.74rem; }
+            .btn-nav-cta-mobile { padding: 3px 10px 3px 3px; font-size: 0.74rem; }
             .btn-nav-cta-mobile .btn-cta-label-full { display: none; }
             .btn-nav-cta-mobile .btn-cta-label-short { display: inline; }
           }
@@ -84,7 +142,7 @@ export const Header = () => html`
           }
         </style>
         <a href="/auth" class="btn-nav-cta-mobile" aria-label="Login or Register">
-          <i class="fas fa-user-circle"></i>
+          <span class="cta-ico"><i class="fas fa-user"></i></span>
           <span class="btn-cta-label-full">Login / Register</span>
           <span class="btn-cta-label-short">Login</span>
         </a>
@@ -172,7 +230,9 @@ export const Header = () => html`
         </a> -->
         <!-- LOGIN / REGISTER BUTTON -->
         <a href="/auth" class="btn btn-nav-cta ms-3" id="authButton">
-          <i class="fas fa-user-circle me-1"></i> Login / Register
+          <span class="cta-ico"><i class="fas fa-user"></i></span>
+          <span>Login / Register</span>
+          <i class="fas fa-arrow-right cta-arrow"></i>
         </a>
         </div>
       </div>
