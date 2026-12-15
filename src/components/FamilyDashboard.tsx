@@ -250,6 +250,8 @@ export const FamilyDashboard = () => html`
 
   .fam-loading { text-align: center; padding: 60px 20px; color: #6b7590; font-weight: 700; }
 </style>
+<!-- Warm Bento: the shared dashboard look. After this page's own <style> so it wins on order. -->
+<link rel="stylesheet" href="/kidba_assets/css/dashboard-bento.css?v=1">
 
 <div class="fam-shell">
   <div class="fam-topbar">

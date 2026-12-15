@@ -1819,6 +1819,8 @@ export const TeacherDashboard = () => html`
   }
 
 </style>
+<!-- Warm Bento: the shared dashboard look. After this page's own <style> so it wins on order. -->
+<link rel="stylesheet" href="/kidba_assets/css/dashboard-bento.css?v=1">
 
 <div class="teacher-page">
 

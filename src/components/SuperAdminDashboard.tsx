@@ -381,9 +381,10 @@ export const SuperAdminDashboard = () => html`
   .super-admin-layout .nav-item.active,
   .super-admin-layout .nav-link.active,
   .super-admin-layout a.nav-item.active {
-    background: rgba(255, 255, 255, 0.10) !important;
+    /* Warm Bento: the gold pill every dashboard's sidebar uses. */
+    background: var(--bento-gold, #cb955d) !important;
     border-left: 0 !important;
-    color: #ffffff !important;
+    color: var(--bento-navy, #1b2a47) !important;
   }
 
   @media (max-width: 1199px) and (min-width: 768px) {
@@ -436,6 +437,8 @@ export const SuperAdminDashboard = () => html`
   }
 
 </style>
+<!-- Warm Bento: the shared dashboard look. After this page's own <style> so it wins on order. -->
+<link rel="stylesheet" href="/kidba_assets/css/dashboard-bento.css?v=1">
 
 <div class="super-admin-layout">
   <!-- Mobile Hamburger Button -->

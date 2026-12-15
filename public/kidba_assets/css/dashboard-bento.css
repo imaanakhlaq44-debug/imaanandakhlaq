@@ -1,0 +1,323 @@
+/* ===========================================================================
+   dashboard-bento.css — the Warm Bento look, on every dashboard.
+
+   Chosen in December 2026 from four mock-ups: a cream page, a navy sidebar
+   that floats on it with rounded corners and a gold active item, and cards
+   drawn as soft-coloured tiles with large numbers. The school admin page
+   carries its own copy of these rules inline (it is a static file with a
+   bento overview of its own); this sheet brings the teacher, student,
+   super-admin, family and organisation dashboards into line with it.
+
+   Each dashboard links this sheet AFTER its own <style> block, so these
+   rules win on order rather than on !important. Colours come from the
+   --bento-* tokens in dashboard-ui.css; the literals after them are only a
+   fallback for a page that loads this sheet without that one.
+   =========================================================================== */
+
+/* ── 1. Shared pieces ─────────────────────────────────────────────────── */
+
+/* Number tiles: the .ds-stat card becomes a coloured tile, the 3px rail
+   goes, and the number gets bigger. Variants pick the tile colour. */
+.ds-stat {
+  border: 0;
+  border-radius: var(--bento-radius, 24px);
+  box-shadow: none;
+  padding: 18px 20px;
+  background: #fff;
+  flex-direction: column;
+  gap: 10px;
+}
+.ds-stat::before { display: none; }
+.ds-stat .ds-stat-icon {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.75);
+  color: var(--bento-navy, #1b2a47);
+}
+.ds-stat .ds-stat-label { color: var(--bento-muted, #8b7f70); letter-spacing: .08em; }
+.ds-stat .ds-stat-value {
+  font-size: 2.1rem;
+  font-weight: 800;
+  color: var(--bento-navy, #1b2a47);
+}
+.ds-stat .ds-stat-meta { color: var(--bento-muted, #8b7f70); font-weight: 600; }
+.ds-stat.is-accent   { background: var(--bento-pink, #fde9f1); }
+.ds-stat.is-positive { background: var(--bento-green, #e7efe3); }
+.ds-stat.is-warning  { background: var(--bento-peach, #fbeedd); }
+.ds-stat.is-danger   { background: #fbe4e1; }
+.ds-stat.is-info     { background: #fff; }
+.ds-stat.is-accent   .ds-stat-icon { background: rgba(255,255,255,.75); color: var(--ds-accent, #cf296d); }
+.ds-stat.is-positive .ds-stat-icon { background: rgba(255,255,255,.75); color: #4d7c3a; }
+.ds-stat.is-warning  .ds-stat-icon { background: rgba(255,255,255,.75); color: #b7791f; }
+.ds-stat.is-danger   .ds-stat-icon { background: rgba(255,255,255,.75); color: #b3261e; }
+.ds-stat.is-info     .ds-stat-icon { background: #fff4e5; color: #ea8300; }
+.ds-stat[role="button"]:hover,
+button.ds-stat:hover,
+a.ds-stat:hover { box-shadow: 0 10px 24px rgba(27, 42, 71, .08); }
+
+.ds-card {
+  border: 0;
+  border-radius: var(--bento-radius, 24px);
+  box-shadow: none;
+}
+.ds-row { border-radius: 16px; }
+
+/* The overview cards on the teacher and student pages: the first one is the
+   dark tile, like today's attendance on the admin page. */
+.role-overview-grid { gap: 14px; }
+.role-overview-card,
+.role-learner-hero {
+  border: 0;
+  border-radius: var(--bento-radius, 24px);
+  box-shadow: none;
+  background: #fff;
+}
+.role-overview-grid > .role-overview-card:first-child {
+  background: var(--bento-navy, #1b2a47);
+  color: #c6d0e2;
+}
+.role-overview-grid > .role-overview-card:first-child h2,
+.role-overview-grid > .role-overview-card:first-child h3 { color: #fff; }
+.role-overview-grid > .role-overview-card:first-child p { color: #9fb0cc; }
+.role-overview-grid > .role-overview-card:first-child .role-primary-action {
+  background: var(--bento-gold, #cb955d);
+  color: var(--bento-navy, #1b2a47);
+}
+.role-overview-card h2,
+.role-overview-card h3 { color: var(--bento-navy, #1b2a47); }
+.role-primary-action,
+.role-secondary-action { border-radius: 12px; font-weight: 800; }
+.role-learner-hero { background: var(--bento-navy, #1b2a47); color: #c6d0e2; }
+.role-learner-hero h2 { color: #fff; }
+.role-overview-kicker { color: var(--bento-gold, #cb955d); }
+
+/* ── 2. Teacher and student shells ────────────────────────────────────── */
+
+/* !important only on the page background: both shells paint theirs from
+   more than one rule, some with an id, and the cream has to be the one that
+   shows at the edges. */
+.teacher-page,
+.student-page,
+.teacher-page .dashboard-shell,
+.student-page .dashboard-shell { background: var(--bento-bg, #f7f1e8) !important; }
+
+.teacher-page .sidebar-panel,
+.student-page .sidebar-panel {
+  background: var(--bento-navy, #1b2a47);
+  padding: 20px 14px;
+  gap: 14px;
+}
+
+.teacher-page .dashboard-main,
+.student-page .dashboard-main {
+  background: var(--bento-bg, #f7f1e8);
+  gap: 14px;
+}
+
+.teacher-page .surface-card,
+.student-page .surface-card {
+  border: 0;
+  border-radius: var(--bento-radius, 24px);
+  box-shadow: none;
+}
+
+.teacher-page .section-header,
+.student-page .section-header { border-bottom-color: #f1e8da; }
+
+.role-overview-head h2 {
+  font-family: var(--ds-font-head);
+  font-weight: 700;
+  color: var(--bento-navy, #1b2a47);
+}
+.role-filter select {
+  border: 0;
+  border-radius: 14px;
+  background-color: #fff;
+  font-weight: 800;
+  color: var(--bento-navy, #1b2a47);
+}
+
+/* The floating sidebar is a desktop shape. Below 901px these shells turn
+   the sidebar into a drawer or a strip of their own, which stays as it is. */
+@media (min-width: 901px) {
+  .teacher-page .dashboard-shell,
+  .student-page .dashboard-shell {
+    grid-template-columns: 232px minmax(0, 1fr);
+    gap: 16px;
+    padding: 16px;
+  }
+  .teacher-page .sidebar-panel,
+  .student-page .sidebar-panel { border-radius: 26px; }
+  .teacher-page .dashboard-main,
+  .student-page .dashboard-main { padding: 4px 4px 40px; }
+}
+
+/* Sidebar items: the same shape the admin page uses. */
+.sidebar-nav { gap: 3px; }
+.sidebar-nav li {
+  padding: 11px 14px;
+  border-radius: 14px;
+  font-family: var(--ds-font-body);
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #aab6cc;
+}
+.sidebar-nav li:hover,
+.sidebar-nav li:focus-visible { background: rgba(255, 255, 255, .06); }
+.sidebar-nav li.active,
+.sidebar-nav li[aria-current="true"] {
+  background: var(--bento-gold, #cb955d);
+  color: var(--bento-navy, #1b2a47);
+  font-weight: 800;
+}
+.sidebar-nav li.active::before,
+.sidebar-nav li[aria-current="true"]::before { display: none; }
+/* Some items colour their icon inline; on the gold pill it reads navy. */
+.sidebar-nav li .nav-badge { background: none !important; }
+.sidebar-nav li.active .nav-badge,
+.sidebar-nav li.active .nav-badge i { color: var(--bento-navy, #1b2a47) !important; }
+
+.ds-sidebar-brand { border-bottom: 0; }
+.ds-sidebar-title { color: #fff; }
+.ds-sidebar-sub { color: var(--bento-gold, #cb955d); font-weight: 700; }
+.ds-sidebar-brand .sidebar-icon-btn {
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  background: transparent;
+  color: #c6d0e2;
+}
+.ds-sidebar-brand .sidebar-icon-btn.home {
+  background: var(--bento-gold, #cb955d);
+  border-color: var(--bento-gold, #cb955d);
+  color: var(--bento-navy, #1b2a47);
+}
+.sidebar-note {
+  background: rgba(255, 255, 255, .06);
+  border: 0;
+  border-radius: 18px;
+}
+.sidebar-note strong { color: #fff; }
+.sidebar-note span { color: #9fb0cc; }
+.sidebar-logout-btn {
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  background: transparent;
+  color: #c6d0e2;
+}
+
+/* ── 3. Super admin ───────────────────────────────────────────────────── */
+
+.super-admin-layout { background: var(--bento-bg, #f7f1e8); }
+.super-admin-layout .sidebar { background: var(--bento-navy, #1b2a47); }
+.super-admin-layout .sidebar-header { background: transparent; }
+.super-admin-layout .sidebar-header img { border-radius: 12px; }
+.super-admin-layout .nav-item {
+  padding: 11px 14px;
+  border-radius: 14px;
+  font-weight: 700;
+  color: #aab6cc;
+}
+.super-admin-layout .nav-item:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+.super-admin-layout .nav-item.active {
+  background: var(--bento-gold, #cb955d);
+  color: var(--bento-navy, #1b2a47);
+  font-weight: 800;
+}
+.super-admin-layout .nav-item.active::before { display: none; }
+.super-admin-layout .main-wrapper { background: var(--bento-bg, #f7f1e8); }
+.super-admin-layout .top-header {
+  background: var(--bento-bg, #f7f1e8);
+  color: var(--bento-navy, #1b2a47);
+  box-shadow: none;
+}
+.super-admin-layout .top-header .header-title {
+  font-family: var(--ds-font-head);
+  font-weight: 700;
+  color: var(--bento-navy, #1b2a47);
+}
+.super-admin-layout .top-header .header-search input {
+  background: #fff;
+  border-radius: 14px;
+  padding-top: 11px;
+  padding-bottom: 11px;
+  color: var(--bento-navy, #1b2a47);
+}
+.super-admin-layout .top-header .header-search input::placeholder { color: var(--bento-muted, #8b7f70); }
+.super-admin-layout .top-header .header-search i { color: var(--bento-muted, #8b7f70); z-index: 1; }
+.super-admin-layout .top-header .action-icon {
+  background: #fff;
+  color: var(--bento-navy, #1b2a47);
+  border-radius: 14px;
+}
+.super-admin-layout .card,
+.super-admin-layout .widget-card {
+  border: 0;
+  border-radius: var(--bento-radius, 24px);
+  box-shadow: none;
+}
+.super-admin-layout .card-header { border-bottom-color: #f1e8da; background: transparent; }
+.super-admin-layout .card-title { color: var(--bento-navy, #1b2a47); }
+
+/* The desktop sidebar floats on the cream page like the others. */
+@media (min-width: 993px) {
+  .super-admin-layout { padding: 16px; gap: 16px; }
+  .super-admin-layout .sidebar {
+    border-radius: 26px;
+    position: sticky;
+    top: 16px;
+    height: calc(100vh - 32px);
+    overflow: hidden;
+  }
+}
+
+/* ── 4. Family ────────────────────────────────────────────────────────── */
+
+body:has(.fam-shell) { background: var(--bento-bg, #f7f1e8); }
+.fam-topbar {
+  background: var(--bento-navy, #1b2a47);
+  color: #fff;
+  border-radius: 22px;
+  padding: 14px 18px;
+}
+.fam-brand-kicker { color: var(--bento-gold, #cb955d); }
+.fam-brand-name { color: #fff; }
+.fam-logout {
+  background: transparent;
+  color: #c6d0e2;
+  border: 1px solid rgba(255, 255, 255, .18);
+  border-radius: 12px;
+}
+.fam-logout:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+.fam-heading h1 { color: var(--bento-navy, #1b2a47); }
+.fam-heading p { color: var(--bento-muted, #8b7f70); }
+.fam-card {
+  border: 0;
+  border-radius: var(--bento-radius, 24px);
+  box-shadow: none;
+}
+.fam-card::before { display: none; }
+.fam-card:nth-child(4n+1) { background: var(--bento-pink, #fde9f1); }
+.fam-card:nth-child(4n+2) { background: var(--bento-green, #e7efe3); }
+.fam-card:nth-child(4n+3) { background: var(--bento-peach, #fbeedd); }
+.fam-card:nth-child(4n+4) { background: #fff; }
+.fam-card:hover { box-shadow: 0 14px 30px rgba(27, 42, 71, .10); }
+.fam-stat { background: rgba(255, 255, 255, .7); border: 0; border-radius: 14px; }
+
+/* ── 5. Organisations ─────────────────────────────────────────────────── */
+
+body:has(.og-wrap),
+#orgs { background: var(--bento-bg, #f7f1e8); }
+.og-title { color: var(--bento-navy, #1b2a47); }
+.og-sub, .og-meta { color: var(--bento-muted, #8b7f70); }
+.og-card {
+  border: 0;
+  border-radius: var(--bento-radius, 24px);
+  box-shadow: none;
+}
+.og-link { background: var(--bento-cream, #faf6f0); border-color: #f1e8da; }
+.og-btn.ghost { background: #fff; }
