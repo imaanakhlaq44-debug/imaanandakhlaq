@@ -333,6 +333,12 @@ class FakeRepository implements AppRepository {
             role: AccountRole.schoolAdmin,
             schoolId: 'school-1',
           )
+        : uid == 'super'
+        ? const Profile(
+            uid: 'super',
+            name: 'Platform admin',
+            role: AccountRole.superAdmin,
+          )
         : uid == 'org'
         ? const Profile(
             uid: 'org',

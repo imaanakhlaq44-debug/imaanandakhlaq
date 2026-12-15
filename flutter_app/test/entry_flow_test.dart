@@ -21,9 +21,9 @@ void main() {
           ..addFont(rootBundle.load('assets/fonts/roboto-regular.ttf'))
           ..addFont(rootBundle.load('assets/fonts/roboto-bold.ttf')))
         .load();
-    await (FontLoader('Fredoka')
-          ..addFont(rootBundle.load('assets/fonts/fredoka.ttf')))
-        .load();
+    await (FontLoader(
+      'Fredoka',
+    )..addFont(rootBundle.load('assets/fonts/fredoka.ttf'))).load();
     await (FontLoader(
       'MaterialIcons',
     )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
@@ -216,6 +216,27 @@ void main() {
       await tester.pumpWidget(ImaanApp(key: UniqueKey(), repository: school));
       await enterSection(tester, school: true);
       expect(find.text('Your family'), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'admins choosing Individual stay in Individual, never an admin screen',
+    (tester) async {
+      viewport(tester);
+      for (final uid in ['super', 'org', 'admin', 'teacher']) {
+        final repo = FakeRepository()..initial = uid;
+        addTearDown(repo.dispose);
+        await tester.pumpWidget(ImaanApp(key: UniqueKey(), repository: repo));
+        await enterSection(tester);
+        expect(
+          find.byKey(const Key('start-individual-space')),
+          findsOneWidget,
+          reason: uid,
+        );
+        expect(find.byKey(const Key('org-dashboard')), findsNothing);
+        expect(find.byKey(const Key('admin-dashboard')), findsNothing);
+        expect(find.text('Schools and organisations'), findsNothing);
+      }
+      expect(tester.takeException(), isNull);
     },
   );
   testWidgets('small phone login remains usable with keyboard and large text', (

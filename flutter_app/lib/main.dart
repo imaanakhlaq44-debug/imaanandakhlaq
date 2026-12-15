@@ -5,6 +5,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'app.dart';
+import 'update/app_update.dart';
 import 'screens/entry_screens.dart' show launchLogo;
 import 'app_theme.dart';
 import 'billing/entitlement.dart';
@@ -105,6 +106,7 @@ Future<void> main() async {
     );
     runApp(
       ImaanApp(
+        updateCheck: UpdateCheck.forPlatform(),
         repository: FirebaseRepository(
           FirebaseAuth.instance,
           FirebaseFirestore.instance,
