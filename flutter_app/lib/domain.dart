@@ -7,6 +7,9 @@ enum AccountRole {
   teacher,
   schoolAdmin,
   superAdmin,
+
+  /// Runs one organisation: sees its schools, never their children.
+  orgAdmin,
   unknown,
 }
 
@@ -23,7 +26,11 @@ class Profile {
     this.approved = const [],
     this.individualSpace = false,
     this.email = '',
+    this.orgId = '',
   });
+
+  /// The organisation an org admin runs ('' for everyone else).
+  final String orgId;
   final String uid, name, schoolId, familyUid, className, schoolName;
 
   /// The account email, when it has a real one (empty for usernames).
@@ -72,6 +79,7 @@ class Profile {
         'teacher' => AccountRole.teacher,
         'school_admin' => AccountRole.schoolAdmin,
         'super_admin' => AccountRole.superAdmin,
+        'org_admin' => AccountRole.orgAdmin,
         _ => AccountRole.unknown,
       },
       schoolId: data['school_id'] is String ? data['school_id'] as String : '',
@@ -80,7 +88,8 @@ class Profile {
           : '',
       // Schools store the class as class_id ("3"); older profiles may carry
       // a ready label in class_name.
-      className: data['class_name'] is String &&
+      className:
+          data['class_name'] is String &&
               (data['class_name'] as String).trim().isNotEmpty
           ? (data['class_name'] as String).trim()
           : (data['class_id'] is String &&
@@ -93,6 +102,7 @@ class Profile {
       completed: strings(game['completed']),
       approved: strings(game['teacher_approved']),
       email: _realEmail(data['email']),
+      orgId: data['org_id'] is String ? data['org_id'] as String : '',
     );
   }
 }

@@ -11,6 +11,7 @@ import 'package:imaan_akhlaq/data/app_repository.dart';
 import 'package:imaan_akhlaq/domain.dart';
 import 'package:imaan_akhlaq/teacher_domain.dart';
 import 'package:imaan_akhlaq/admin_domain.dart';
+import 'package:imaan_akhlaq/org_domain.dart';
 import 'package:imaan_akhlaq/data/catalog.dart';
 import 'package:imaan_akhlaq/screens/learning_experience.dart';
 import 'package:imaan_akhlaq/data/registration.dart';
@@ -139,6 +140,103 @@ class FakeRepository implements AppRepository {
     reviews.add((item.submissionId, approve, note.trim()));
   }
 
+  // ── Organisations and PIN logins ──
+  final orgCalls = <String>[];
+  OrgDashboardData org = const OrgDashboardData(
+    name: 'Alkhidmat Foundation',
+    joinPath: '/join?org=alkhidmat#ABCD2345',
+    schools: [],
+  );
+  String childLink = '/s?org=alkhidmat&school=gulshan#WXYZ6789';
+  Object? orgError;
+  @override
+  Future<OrgDashboardData> organisationDashboard() async {
+    orgCalls.add('dashboard');
+    return org;
+  }
+
+  @override
+  Future<String> rotateOrgJoinLink() async {
+    orgCalls.add('rotateOrg');
+    org = OrgDashboardData(
+      name: org.name,
+      joinPath: '/join?org=alkhidmat#NEWC2345',
+      schools: org.schools,
+    );
+    return org.joinPath!;
+  }
+
+  @override
+  Future<void> updateOrganisationSchool({
+    required String schoolId,
+    required String name,
+    required String location,
+  }) async => orgCalls.add('updateSchool:$schoolId:$name:$location');
+
+  @override
+  Future<String> describeOrgInvite(OrgInvite invite) async {
+    orgCalls.add('describe:${invite.slug}:${invite.token}');
+    if (orgError != null) throw orgError!;
+    return org.name;
+  }
+
+  @override
+  Future<void> registerSchoolInOrg({
+    required OrgInvite invite,
+    required String schoolName,
+    required String adminName,
+    required String email,
+    required String password,
+    String location = '',
+  }) async {
+    orgCalls.add('register:${invite.slug}:$schoolName:$adminName:$email');
+    auth.add('admin');
+  }
+
+  @override
+  Future<void> studentSignIn({
+    required String schoolCode,
+    required String rollNo,
+    required String pin,
+  }) async {
+    orgCalls.add('pinSignIn:$schoolCode:$rollNo:$pin');
+    if (orgError != null) throw orgError!;
+    auth.add('child');
+  }
+
+  @override
+  Future<String> schoolChildLink() async => childLink;
+  @override
+  Future<String> rotateSchoolChildLink() async {
+    orgCalls.add('rotateSchoolLink');
+    return childLink = '/s?org=alkhidmat&school=gulshan#NEWS6789';
+  }
+
+  @override
+  Future<List<StudentPin>> issueStudentPins(List<String> uids) async {
+    orgCalls.add('issue:${uids.join(',')}');
+    return [
+      for (final (i, uid) in uids.indexed)
+        StudentPin(
+          uid: uid,
+          name: 'Child $uid',
+          rollNo: '${i + 1}',
+          pin: '${1234 + i}',
+        ),
+    ];
+  }
+
+  @override
+  Future<StudentPin> resetStudentPin(SchoolMember student) async {
+    orgCalls.add('reset:${student.uid}');
+    return StudentPin(
+      uid: student.uid,
+      name: student.name,
+      rollNo: student.rollNo,
+      pin: '9876',
+    );
+  }
+
   @override
   Future<bool> register(RegistrationRequest request) async {
     registrationCalls++;
@@ -234,6 +332,13 @@ class FakeRepository implements AppRepository {
             name: 'Admin',
             role: AccountRole.schoolAdmin,
             schoolId: 'school-1',
+          )
+        : uid == 'org'
+        ? const Profile(
+            uid: 'org',
+            name: 'Org admin',
+            role: AccountRole.orgAdmin,
+            orgId: 'org-1',
           )
         : uid == 'family'
         ? family

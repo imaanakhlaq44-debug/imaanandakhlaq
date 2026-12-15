@@ -7,6 +7,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import '../domain.dart';
 import '../teacher_domain.dart';
 import '../admin_domain.dart';
+import '../org_domain.dart';
 import 'registration.dart';
 
 /// Sign in with Apple is offered on iPhone, where App Review requires it
@@ -57,6 +58,53 @@ abstract class AppRepository {
     required bool approve,
     required String note,
   });
+
+  // ── Organisations (ORG_PORTAL_PLAN.md) ──
+
+  /// The signed-in org admin's organisation: its schools and join link.
+  Future<OrgDashboardData> organisationDashboard();
+
+  /// Retires the organisation's join link; returns the new path.
+  Future<String> rotateOrgJoinLink();
+
+  /// Corrects a linked school's name and location.
+  Future<void> updateOrganisationSchool({
+    required String schoolId,
+    required String name,
+    required String location,
+  });
+
+  /// The organisation's name for a join link (anyone may ask).
+  Future<String> describeOrgInvite(OrgInvite invite);
+
+  /// Registers a school under the organisation, then signs its head in.
+  Future<void> registerSchoolInOrg({
+    required OrgInvite invite,
+    required String schoolName,
+    required String adminName,
+    required String email,
+    required String password,
+    String location,
+  });
+
+  /// A child signs in with the school code, roll number and PIN.
+  Future<void> studentSignIn({
+    required String schoolCode,
+    required String rollNo,
+    required String pin,
+  });
+
+  /// The school's children link path (`/s?...#CODE`), staff only.
+  Future<String> schoolChildLink();
+
+  /// Retires the children link and issues another (school admin only).
+  Future<String> rotateSchoolChildLink();
+
+  /// Roll numbers and new PINs for [studentUids], shown once.
+  Future<List<StudentPin>> issueStudentPins(List<String> studentUids);
+
+  /// One child, one new PIN.
+  Future<StudentPin> resetStudentPin(SchoolMember student);
 
   Future<bool> register(RegistrationRequest request);
   Stream<String?> authChanges();
@@ -143,6 +191,95 @@ class FirebaseRepository implements AppRepository {
         .call<Map<String, dynamic>>(data);
     return Map<String, dynamic>.from(result.data);
   }
+
+  @override
+  Future<OrgDashboardData> organisationDashboard() async =>
+      OrgDashboardData.fromMap(await _call('getOrganisationDashboard', {}));
+
+  @override
+  Future<String> rotateOrgJoinLink() async =>
+      '${(await _call('rotateOrgToken', {}))['join_path'] ?? ''}';
+
+  @override
+  Future<void> updateOrganisationSchool({
+    required String schoolId,
+    required String name,
+    required String location,
+  }) async {
+    await _call('updateOrganisationSchool', {
+      'school_id': schoolId,
+      'name': name.trim(),
+      'location': location.trim(),
+    });
+  }
+
+  @override
+  Future<String> describeOrgInvite(OrgInvite invite) async =>
+      '${(await _call('describeOrgInvite', {'slug': invite.slug, 'token': invite.token}))['name'] ?? ''}';
+
+  @override
+  Future<void> registerSchoolInOrg({
+    required OrgInvite invite,
+    required String schoolName,
+    required String adminName,
+    required String email,
+    required String password,
+    String location = '',
+  }) async {
+    await _call('registerSchoolInOrg', {
+      'slug': invite.slug,
+      'token': invite.token,
+      'school_name': schoolName.trim(),
+      'admin_name': adminName.trim(),
+      'email': email.trim(),
+      'password': password,
+      if (location.trim().isNotEmpty) 'location': location.trim(),
+    });
+    await auth.signInWithEmailAndPassword(
+      email: email.trim(),
+      password: password,
+    );
+  }
+
+  @override
+  Future<void> studentSignIn({
+    required String schoolCode,
+    required String rollNo,
+    required String pin,
+  }) async {
+    final result = await _call('studentSignIn', {
+      'school_token': schoolCode,
+      'roll_no': rollNo.trim(),
+      'pin': pin.trim(),
+    });
+    await auth.signInWithCustomToken('${result['token']}');
+  }
+
+  @override
+  Future<String> schoolChildLink() async =>
+      '${(await _call('getSchoolLink', {}))['path'] ?? ''}';
+
+  @override
+  Future<String> rotateSchoolChildLink() async =>
+      '${(await _call('rotateSchoolLink', {}))['path'] ?? ''}';
+
+  @override
+  Future<List<StudentPin>> issueStudentPins(List<String> studentUids) async {
+    final result = await _call('issueStudentPins', {
+      'student_uids': studentUids,
+    });
+    return [
+      for (final row in (result['issued'] as List? ?? const []))
+        if (row is Map) StudentPin.fromMap(Map<String, dynamic>.from(row)),
+    ];
+  }
+
+  @override
+  Future<StudentPin> resetStudentPin(SchoolMember student) async =>
+      StudentPin.fromMap(
+        await _call('resetStudentPin', {'student_uid': student.uid}),
+        name: student.name,
+      );
 
   Handover _handover(Map<String, dynamic> r, String name, String kind) =>
       Handover(

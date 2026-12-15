@@ -12,6 +12,7 @@ import 'screens/learner_shell.dart';
 import 'screens/teacher_shell.dart';
 import 'screens/admin_web_screen.dart';
 import 'screens/admin_dashboard.dart';
+import 'screens/org_screens.dart';
 
 class ImaanApp extends StatelessWidget {
   const ImaanApp({super.key, required this.repository});
@@ -132,7 +133,9 @@ class AccountGate extends StatefulWidget {
 /// [usesIndividualSpace]). Platform admins and unknown profiles are handled
 /// elsewhere.
 String? wrongSectionMessage(AccountRole role, AppSection section) {
-  if (role == AccountRole.unknown || role == AccountRole.superAdmin) {
+  if (role == AccountRole.unknown ||
+      role == AccountRole.superAdmin ||
+      role == AccountRole.orgAdmin) {
     return null;
   }
   if (section == AppSection.school && role == AccountRole.individual) {
@@ -260,6 +263,14 @@ class _AccountGateState extends State<AccountGate> {
         return AdminDashboard(
           repository: widget.repository,
           account: account,
+          onChooseSection: widget.onChooseSection,
+          onSignOut: () => _logout(context),
+        );
+      }
+      if (account.role == AccountRole.orgAdmin) {
+        return OrgDashboard(
+          repository: widget.repository,
+          adminName: account.name,
           onChooseSection: widget.onChooseSection,
           onSignOut: () => _logout(context),
         );
