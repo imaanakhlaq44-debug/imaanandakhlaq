@@ -57,9 +57,13 @@ export const organisationPortalPage = (page: Page) => html`
     dialog::backdrop { background:#16233a80; }
     dialog .row { margin-top:18px; }
   </style>
+  ${page === 'invite' ? html`<!-- Storybook look, shared with /join, /s and /auth. After the <style> above so it wins on order. -->
+  <link rel="stylesheet" href="/kidba_assets/css/storybook-link.css?v=1">` : ''}
 </head>
-<body>
-<header><a href="/">Imaan &amp; Akhlaq</a></header>
+<body${page === 'invite' ? raw(' class="sb-sky"') : ''}>
+${page === 'invite'
+  ? html`<div class="sb-scene" aria-hidden="true"><span class="sb-sun"></span><span class="sb-cloud sb-c1"></span><span class="sb-cloud sb-c2"></span><span class="sb-hill sb-h1"></span><span class="sb-hill sb-h2"></span></div>`
+  : html`<header><a href="/">Imaan &amp; Akhlaq</a></header>`}
 <main data-org-page="${page}">
   ${page === 'dashboard' ? html`
     <div class="row heading"><h1 id="org-name">Organisation dashboard</h1><button class="secondary" id="sign-out" type="button">Sign out</button></div>
@@ -100,17 +104,18 @@ export const organisationPortalPage = (page: Page) => html`
         <div class="row"><button type="submit">Save details</button><button type="button" class="secondary" id="cancel-edit">Cancel</button></div>
       </form>
     </dialog>` : html`
-    <section class="auth card">
-      <h1>Create organisation account</h1>
-      <p id="org-name"></p>
+    <section class="auth card sb-card" style="text-align:left">
+      <div class="sb-ring"><img src="/kidba_assets/img/splash_logo.jpg" alt="Imaan &amp; Akhlaq"></div>
+      <h1 class="sb-title" style="text-align:center">Create your organisation account</h1>
+      <p id="org-name" class="sb-sub" style="text-align:center"></p>
       <p class="status" id="status" aria-live="polite">Checking your invite…</p>
       <form id="account-form" hidden>
         <label for="email">Gmail address</label><input id="email" type="email" autocomplete="username" required>
         <label for="password">Imaan &amp; Akhlaq password</label>
         <input id="password" type="password" autocomplete="new-password" minlength="6" required>
-        <button type="submit">Create account</button>
+        <button type="submit" class="sb-btn">Create account</button>
       </form>
-      <p class="help"><a href="/auth">Go to sign in</a></p>
+      <p class="help" style="text-align:center;font-weight:800"><a href="/auth">Go to sign in</a></p>
     </section>`}
 </main>
 <script type="module">
@@ -260,7 +265,11 @@ export const organisationPortalPage = (page: Page) => html`
       token: location.hash.slice(1)
     };
 
-    call('describeOrgAdminInvite', invite).then((result) => {
+    // Without both halves there is nothing to ask the server about, and its
+    // answer would only be a bare "internal" error.
+    if (!invite.org_id || !invite.token) {
+      setStatus(status, 'This link is not complete. Ask for the full link. It ends with # and a code.', true);
+    } else call('describeOrgAdminInvite', invite).then((result) => {
       el('org-name').textContent = result.name;
       setStatus(status, '');
       form.hidden = false;
