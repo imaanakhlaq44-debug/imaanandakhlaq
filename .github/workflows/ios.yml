@@ -3,16 +3,18 @@ name: iPhone build to TestFlight
 # Run by hand from the Actions tab. Builds the iPhone app on a GitHub Mac,
 # signs it for the App Store and uploads it to App Store Connect / TestFlight.
 #
-# Signing follows the seeraht-app workflow (codemagic-cli-tools). Each run
-# makes a fresh certificate key, creates an App Store distribution
-# certificate and profile with the App Store Connect API key, and revokes
-# that certificate at the end, so nothing long-lived needs storing and the
-# team's certificate limit is never reached. Builds already uploaded are not
-# affected by the revocation.
+# Signing uses codemagic-cli-tools with the App Store Connect API key. The
+# team may hold only three distribution certificates (Apple's managed one
+# counts), so this app shares one long-lived Apple Distribution certificate
+# with the team's other apps: CERTIFICATE_PRIVATE_KEY is that certificate's
+# key. The first run creates the certificate if it is missing; every later
+# run reuses it. Nothing is revoked here.
 #
 # Repository secrets it needs:
 #   ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY  App Store Connect API key
 #                                               (Admin role; the .p8 text)
+#   CERTIFICATE_PRIVATE_KEY                     the shared distribution
+#                                               certificate's RSA key (PEM)
 #   FIREBASE_IOS_PLIST_BASE64                   GoogleService-Info.plist for
 #                                               com.imaanakhlaq, base64
 
@@ -35,6 +37,7 @@ jobs:
       APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.ASC_KEY_ID }}
       APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+      CERTIFICATE_PRIVATE_KEY: ${{ secrets.CERTIFICATE_PRIVATE_KEY }}
       BUNDLE_ID: com.imaanakhlaq
       APP_ID: '6843332442'
     steps:
@@ -58,7 +61,7 @@ jobs:
           FIREBASE_IOS_PLIST_BASE64: ${{ secrets.FIREBASE_IOS_PLIST_BASE64 }}
         run: |
           missing=0
-          for name in APP_STORE_CONNECT_KEY_IDENTIFIER APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_PRIVATE_KEY FIREBASE_IOS_PLIST_BASE64; do
+          for name in APP_STORE_CONNECT_KEY_IDENTIFIER APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_PRIVATE_KEY CERTIFICATE_PRIVATE_KEY FIREBASE_IOS_PLIST_BASE64; do
             if [ -z "${!name}" ]; then echo "::error::Missing secret for $name"; missing=1; fi
           done
           exit $missing
@@ -79,17 +82,9 @@ jobs:
 
       - name: Certificate and profile
         run: |
-          # The key lives only in this run's temp folder; it is never put in
-          # the job environment, so it cannot appear in the log.
-          openssl genrsa -out "$RUNNER_TEMP/cert.key" 2048 2>/dev/null
-          export CERTIFICATE_PRIVATE_KEY="$(cat "$RUNNER_TEMP/cert.key")"
           keychain initialize
-          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create | tee "$RUNNER_TEMP/signing.log"
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
           keychain add-certificates
-          # Remember only the certificate this run created, by its ID.
-          grep -oE 'Created Signing Certificate [A-Z0-9]{10}' "$RUNNER_TEMP/signing.log" \
-            | head -1 | awk '{print $4}' > "$RUNNER_TEMP/created-cert-id"
-          echo "Created certificate: $(cat "$RUNNER_TEMP/created-cert-id")"
 
       - name: Flutter packages
         run: |
@@ -119,16 +114,7 @@ jobs:
       - name: Upload to TestFlight
         run: app-store-connect publish --path "$(ls build/ios/ipa/*.ipa | head -1)"
 
-      - name: Revoke only the certificate this run created
+      - name: Remove the Firebase file
         if: always()
         continue-on-error: true
-        run: |
-          # Delete exactly one certificate: the one this run created. Never
-          # list-and-delete; that removed the team's other certificates once.
-          id=$(cat "$RUNNER_TEMP/created-cert-id" 2>/dev/null || true)
-          if echo "$id" | grep -Eq '^[A-Z0-9]{10}$'; then
-            app-store-connect certificates delete "$id"
-          else
-            echo "No certificate was created by this run; nothing to revoke."
-          fi
-          rm -f "$RUNNER_TEMP/cert.key" ios/Runner/GoogleService-Info.plist
+        run: rm -f ios/Runner/GoogleService-Info.plist
