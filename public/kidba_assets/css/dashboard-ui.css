@@ -65,6 +65,19 @@
   --ds-font-head: 'Sora', 'Poppins', system-ui, sans-serif;
   --ds-font-body: 'Nunito', system-ui, sans-serif;
 
+  /* Warm Bento — the dashboard look chosen in December 2026: a cream page,
+     a navy sidebar floating on it with a gold active tab, and tiles in a
+     few soft colours. Read by dashboard-bento.css and the admin page. ----- */
+  --bento-bg:         #f7f1e8;
+  --bento-navy:       #1b2a47;
+  --bento-gold:       #cb955d;
+  --bento-muted:      #8b7f70;
+  --bento-cream:      #faf6f0;   /* nested row on a white tile */
+  --bento-pink:       #fde9f1;
+  --bento-green:      #e7efe3;
+  --bento-peach:      #fbeedd;
+  --bento-radius:     24px;
+
   /* Clearance for the fixed bottom bar in the APK. Pages add this to the
      bottom of their scrolling column; without it the last card sits under
      the bar and looks cut off. */

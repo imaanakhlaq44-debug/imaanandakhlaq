@@ -125,6 +125,8 @@ export const OrgsDashboard = () => html`
     box-shadow: 0 0 0 3px rgba(207,41,109,.12);
   }
 </style>
+<!-- Warm Bento: the shared dashboard look. After this page's own <style> so it wins on order. -->
+<link rel="stylesheet" href="/kidba_assets/css/dashboard-bento.css?v=1">
 
 <div id="orgs">
   <div class="og-wrap">

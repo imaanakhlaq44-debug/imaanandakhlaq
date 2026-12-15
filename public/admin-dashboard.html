@@ -2661,6 +2661,524 @@
     }
   }
 
+
+  /* ── Warm Bento ─────────────────────────────────────────────────────────
+     The look chosen for every dashboard (December 2026): a cream page, a
+     navy sidebar that floats on it with a gold active tab, and the overview
+     drawn as a bento grid of tiles in a few soft colours. The palette lives
+     in dashboard-ui.css as --bento-* tokens so the other dashboards match.
+
+     This block is last in the sheet on purpose: it restyles the rules above
+     rather than editing each one, and the long APK compact block above uses
+     !important, so the few properties both of them set carry it here too. */
+
+  .admin-page .app-container { background: var(--bento-bg, #f7f1e8); }
+  .admin-page .main-content { background: transparent; }
+  /* Desktop only: below 901px the sidebar is the off-canvas drawer and the
+     column layout above this block stays in charge. */
+  @media (min-width: 901px) {
+    .admin-page .app-container {
+      gap: 16px;
+      padding: 16px;
+      grid-template-columns: 236px minmax(0, 1fr);
+    }
+    .admin-page .main-content { padding: 4px 6px 40px; gap: 18px; }
+  }
+
+  /* Sidebar ------------------------------------------------------------- */
+  .admin-page .top-nav {
+    background: var(--bento-navy, #1b2a47);
+    border: 0;
+    border-radius: 26px;
+    padding: 20px 14px;
+    gap: 6px;
+    overflow: hidden auto;
+  }
+  .admin-page .nav-brand {
+    border-bottom: 0;
+    padding: 2px 6px 20px;
+    gap: 12px;
+  }
+  .admin-page .nav-brand .brand-mark {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
+    border-radius: 14px;
+    overflow: visible;
+    cursor: pointer;
+    background: var(--bento-gold, #cb955d);
+    border: 0;
+    box-shadow: none;
+  }
+  .admin-page .nav-brand .brand-mark img {
+    border-radius: 14px;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .admin-page .nav-brand .sidebar-school-cam-badge {
+    width: 18px; height: 18px; bottom: -3px; right: -3px;
+  }
+  .admin-page .nav-brand .sidebar-school-cam-badge i { font-size: 8px; color: var(--bento-navy, #1b2a47); }
+  .admin-page .brand-title {
+    font-size: 0.95rem;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  .admin-page .brand-kicker {
+    font-family: var(--ds-font-body);
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--bento-gold, #cb955d);
+    margin: 2px 0 0;
+  }
+  .admin-page .nav-links { gap: 3px; }
+  .admin-page .nav-links li {
+    padding: 11px 14px;
+    border-radius: 14px;
+    font-family: var(--ds-font-body);
+    font-weight: 700;
+    font-size: 0.9rem;
+    color: #aab6cc;
+  }
+  .admin-page .nav-links li:hover { background: rgba(255,255,255,0.06); color: #fff; }
+  .admin-page .nav-links li.active {
+    background: var(--bento-gold, #cb955d);
+    color: var(--bento-navy, #1b2a47);
+  }
+  .admin-page .nav-links li.active::before,
+  .admin-page .nav-links li.active:hover::before { color: var(--bento-navy, #1b2a47); }
+  .admin-page .nav-links li.active::after { display: none; }
+  .admin-page #nav-wall::before { content: '\f0a1'; }
+  .admin-page .nav-links li.nav-sep {
+    cursor: default;
+    padding: 16px 14px 6px;
+    font-size: 0.68rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #6f7d98;
+    font-weight: 800;
+  }
+  .admin-page .nav-links li.nav-sep::before { display: none; }
+  .admin-page .nav-links li.nav-sep:hover { background: none; color: #6f7d98; }
+
+  .admin-page .nav-actions {
+    margin-top: auto;
+    background: rgba(255,255,255,0.06);
+    border-radius: 18px;
+    padding: 12px;
+    gap: 10px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .admin-page .nav-profile {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    background: none;
+    border: 0;
+    padding: 0;
+  }
+  .admin-page .nav-profile-photo { position: relative; flex: 0 0 38px; }
+  .admin-page .nav-profile .avatar-mini {
+    width: 38px; height: 38px; border-radius: 12px; object-fit: cover;
+  }
+  .admin-page .nav-profile-cam {
+    position: absolute; bottom: -3px; right: -3px;
+    width: 15px; height: 15px; border-radius: 50%;
+    background: var(--bento-gold, #cb955d);
+    display: flex; align-items: center; justify-content: center;
+    border: 1.5px solid var(--bento-navy, #1b2a47);
+    pointer-events: none;
+  }
+  .admin-page .nav-profile-cam i { color: var(--bento-navy, #1b2a47); font-size: 6px; }
+  .admin-page .nav-profile strong { color: #fff; font-size: 0.85rem; }
+  .admin-page .nav-profile span { color: #9fb0cc; font-size: 0.72rem; }
+  .admin-page .nav-action-row { display: flex; gap: 6px; }
+  .admin-page .nav-action-row .btn-outline-light {
+    flex: 1 1 0;
+    justify-content: center;
+    padding: 8px 6px;
+    font-size: 0.75rem;
+    border-radius: 10px;
+    min-height: 0;
+    background: transparent;
+    color: #c6d0e2;
+    border: 1px solid rgba(255,255,255,0.14);
+    box-shadow: none;
+    white-space: nowrap;
+    gap: 6px;
+  }
+  .admin-page .nav-action-row .btn-home-nav {
+    background: var(--bento-gold, #cb955d);
+    border-color: var(--bento-gold, #cb955d);
+    color: var(--bento-navy, #1b2a47);
+  }
+
+  /* Main column + top bar ------------------------------------------------ */
+  .admin-page .workspace-topbar {
+    background: var(--bento-bg, #f7f1e8);
+    color: var(--bento-navy, #1b2a47);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 10px 4px;
+  }
+  .admin-page .workspace-title {
+    font-family: var(--ds-font-head);
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: var(--bento-navy, #1b2a47);
+    margin: 0;
+    line-height: 1.2;
+  }
+  .admin-page .workspace-title span { color: var(--ds-accent, #cf296d); }
+  .admin-page .workspace-subtitle {
+    color: var(--bento-muted, #8b7f70);
+    font-weight: 600;
+    font-size: 0.9rem;
+    margin-top: 2px;
+  }
+  .admin-page .workspace-tools { display: flex; align-items: center; gap: 10px; }
+  .admin-page .workspace-tool {
+    width: 44px; height: 44px;
+    border-radius: 14px;
+    background: #fff;
+    border: 0;
+    color: var(--bento-navy, #1b2a47);
+  }
+  .admin-page .workspace-tool:hover { background: #fff; box-shadow: 0 6px 16px rgba(27,42,71,0.08); }
+  .admin-page .workspace-tools .class-filter-wrap {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    background: #fff;
+    border-radius: 14px;
+    padding: 0 6px 0 14px;
+    height: 44px;
+    color: var(--bento-navy, #1b2a47);
+    margin: 0;
+  }
+  .admin-page .workspace-tools .class-filter-select {
+    border: 0;
+    background-color: transparent;
+    font-weight: 800;
+    font-size: 0.875rem;
+    color: var(--bento-navy, #1b2a47);
+    padding: 6px 8px;
+    min-width: 0;
+    box-shadow: none;
+  }
+  /* The filter only drives the overview. */
+  .admin-page:has(#tab-overview.d-none) .workspace-tools .class-filter-wrap { display: none; }
+
+  /* Bento grid ----------------------------------------------------------- */
+  .admin-page .bento-grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-auto-flow: row dense;
+    gap: 14px;
+  }
+  .admin-page .bento-tile {
+    position: relative;
+    background: #fff;
+    border-radius: 24px;
+    padding: 20px;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--bento-navy, #1b2a47);
+  }
+  .admin-page .bento-tile h2 {
+    font-family: var(--ds-font-head);
+    font-size: 0.98rem;
+    font-weight: 700;
+    color: var(--bento-navy, #1b2a47);
+    margin: 0;
+  }
+  .admin-page .bento-label {
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--bento-muted, #8b7f70);
+  }
+  .admin-page .bento-big {
+    display: block;
+    font-family: var(--ds-font-head);
+    font-weight: 800;
+    font-size: 2.6rem;
+    line-height: 1;
+    color: var(--bento-navy, #1b2a47);
+    margin: 12px 0 6px;
+  }
+  .admin-page .bento-sub {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--bento-muted, #8b7f70);
+    margin: 0;
+  }
+  .admin-page .bento-ico {
+    position: absolute;
+    top: 18px; right: 18px;
+    width: 40px; height: 40px;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.7);
+    display: grid;
+    place-items: center;
+    color: var(--ds-accent, #cf296d);
+  }
+  .admin-page .bento-ico-orange { background: #fff4e5; color: #ea8300; }
+
+  .admin-page .bento-num { grid-column: span 3; }
+  .admin-page .bento-num.bento-wide { grid-column: span 4; }
+  .admin-page .bento-pink { background: var(--bento-pink, #fde9f1); }
+  .admin-page .bento-green { background: var(--bento-green, #e7efe3); }
+  .admin-page .bento-green .bento-ico { color: #4d7c3a; }
+  .admin-page .bento-peach { background: var(--bento-peach, #fbeedd); }
+  .admin-page .bento-peach .bento-ico { color: #b7791f; }
+
+  /* Today's attendance: the one dark tile. */
+  .admin-page .bento-att {
+    grid-column: span 5;
+    grid-row: span 2;
+    background: var(--bento-navy, #1b2a47);
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .admin-page .bento-att .bento-label { color: var(--bento-gold, #cb955d); }
+  .admin-page .bento-att .bento-big { color: #fff; font-size: 4rem; margin-top: 10px; }
+  .admin-page .bento-att .bento-sub { color: #9fb0cc; font-size: 0.85rem; max-width: 260px; }
+  .admin-page .bento-att-body {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .admin-page .bento-att .attendance-ring {
+    width: 116px; height: 116px; padding: 12px; flex: 0 0 116px;
+    background: conic-gradient(rgba(255,255,255,0.14) 0% 100%);
+  }
+  .admin-page .bento-att .attendance-ring-center {
+    background: var(--bento-navy, #1b2a47);
+    box-shadow: none;
+  }
+  .admin-page .bento-att .attendance-ring-center span { color: #9fb0cc; letter-spacing: 0.1em; }
+  .admin-page .bento-att-legend {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: auto;
+  }
+  .admin-page .bento-att-legend > div {
+    background: rgba(255,255,255,0.06);
+    border-radius: 14px;
+    padding: 10px 12px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #c6d0e2;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .admin-page .bento-att-legend strong {
+    font-family: var(--ds-font-head);
+    font-size: 1.25rem;
+    color: #fff;
+  }
+  .admin-page .bento-att-legend .legend-swatch {
+    width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-bottom: 2px;
+  }
+  .admin-page .bento-att-legend .legend-swatch.present { background: var(--bento-gold, #cb955d); }
+  .admin-page .bento-att-legend .legend-swatch.absent { background: #e0558f; }
+  .admin-page .bento-att-legend .legend-swatch.leave { background: rgba(255,255,255,0.3); }
+  .admin-page .bento-att-btn {
+    align-self: flex-start;
+    background: var(--bento-gold, #cb955d);
+    color: var(--bento-navy, #1b2a47);
+    border: 0;
+    border-radius: 12px;
+    padding: 10px 16px;
+    font-weight: 800;
+    font-size: 0.85rem;
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  /* Setup checklist. */
+  .admin-page .bento-setup {
+    grid-column: span 4;
+    grid-row: span 2;
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    border: 0;
+  }
+  .admin-page .bento-setup.d-none { display: none !important; }
+  .admin-page .bento-setup-head { display: flex; align-items: center; gap: 14px; margin: 14px 0 12px; }
+  .admin-page .bento-setup-ring {
+    --pct: 0%;
+    width: 60px; height: 60px; flex: 0 0 60px;
+    border-radius: 50%;
+    background: conic-gradient(var(--bento-gold, #cb955d) 0 var(--pct), #f1e8da var(--pct) 100%);
+    display: grid; place-items: center;
+    position: relative;
+  }
+  .admin-page .bento-setup-ring::before {
+    content: ''; position: absolute; inset: 7px; border-radius: 50%; background: #fff;
+  }
+  .admin-page .bento-setup-ring span {
+    position: relative; font-family: var(--ds-font-head); font-weight: 800; font-size: 0.85rem;
+  }
+  .admin-page .bento-setup-steps { display: flex; flex-direction: column; gap: 7px; }
+  .admin-page .role-setup-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #faf6f0;
+    border-radius: 14px;
+    padding: 10px 12px;
+    font-size: 0.85rem;
+  }
+  .admin-page .role-setup-num {
+    width: 24px; height: 24px; flex: 0 0 24px;
+    border-radius: 50%;
+    display: grid; place-items: center;
+    font-size: 0.72rem; font-weight: 800;
+    background: #fff;
+    border: 1.5px solid #e6dccd;
+    color: var(--bento-navy, #1b2a47);
+  }
+  .admin-page .role-setup-text { flex: 1 1 auto; min-width: 0; }
+  .admin-page .role-setup-label { font-weight: 800; color: var(--bento-navy, #1b2a47); }
+  .admin-page .role-setup-hint { font-size: 0.75rem; font-weight: 600; color: var(--bento-muted, #8b7f70); }
+  .admin-page .role-setup-btn {
+    flex: 0 0 auto;
+    border: 0;
+    background: #fff;
+    color: var(--bento-navy, #1b2a47);
+    border-radius: 10px;
+    padding: 6px 10px;
+    font-size: 0.75rem;
+    font-weight: 800;
+    display: inline-flex; gap: 6px; align-items: center;
+    white-space: nowrap;
+  }
+  .admin-page .role-setup-row.is-done { background: #f6f3ee; }
+  .admin-page .role-setup-row.is-done .role-setup-label { color: #a59c90; }
+  .admin-page .role-setup-row.is-done .role-setup-num { background: #7aa06b; border-color: #7aa06b; color: #fff; }
+  .admin-page .role-setup-row.is-next { background: var(--bento-navy, #1b2a47); }
+  .admin-page .role-setup-row.is-next .role-setup-label { color: #fff; }
+  .admin-page .role-setup-row.is-next .role-setup-hint { color: #9fb0cc; }
+  .admin-page .role-setup-row.is-next .role-setup-num {
+    background: var(--bento-gold, #cb955d); border-color: var(--bento-gold, #cb955d);
+  }
+  .admin-page .role-setup-row.is-next .role-setup-btn {
+    background: var(--bento-gold, #cb955d); color: var(--bento-navy, #1b2a47);
+  }
+
+  /* Student list. */
+  .admin-page .bento-students { grid-column: span 8; grid-row: span 2; }
+  .admin-page .bento-tile-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px;
+  }
+  .admin-page .bento-tile .scope-badge {
+    background: #faf6f0; color: var(--bento-navy, #1b2a47); border: 0;
+    border-radius: 999px; padding: 5px 12px; font-size: 0.75rem; font-weight: 800;
+  }
+
+  /* Class view. */
+  .admin-page .bento-view { grid-column: span 4; }
+  .admin-page .bento-view-name {
+    display: block; font-family: var(--ds-font-head); font-size: 1.3rem; font-weight: 800; margin: 8px 0 2px;
+  }
+  .admin-page .bento-view .mix-bars { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .admin-page .bento-view .mix-bar-row { font-size: 0.8rem; font-weight: 700; }
+  .admin-page .bento-view .mix-bar-track { background: #f3ece1; height: 8px; }
+  .admin-page .mix-bar-fill.students { background: var(--ds-accent, #cf296d); }
+  .admin-page .mix-bar-fill.teachers { background: #7aa06b; }
+  .admin-page .mix-bar-fill.pending { background: var(--bento-gold, #cb955d); }
+
+  /* Rows, panels and headers on every tab -------------------------------- */
+  .admin-page .tab-panel {
+    background: #fff;
+    border: 0;
+    box-shadow: none;
+    border-radius: var(--bento-radius, 24px);
+    padding: 20px 22px;
+  }
+  .admin-page .tab-panel::before { display: none; }
+  /* The overview is the grid itself; its tiles are the cards. */
+  .admin-page #tab-overview {
+    background: transparent;
+    padding: 0 !important;
+    border-radius: 0;
+    overflow: visible;
+  }
+  .admin-page .pill-row {
+    border: 0;
+    border-radius: 16px;
+    background: var(--bento-cream, #faf6f0);
+  }
+  .admin-page .pill-row:hover { border-color: transparent; box-shadow: 0 8px 20px rgba(27,42,71,0.06); }
+  .admin-page .table-header-row { color: var(--bento-muted, #8b7f70); }
+  .admin-page .widget-panel,
+  .admin-page .surface-card {
+    background: #fff;
+    border: 0;
+    border-radius: 24px;
+    box-shadow: none;
+  }
+  .admin-page .section-header { border-bottom: 0; }
+  .admin-page .section-title { color: var(--bento-navy, #1b2a47); }
+  .admin-page .section-eyebrow { background: #fff; color: #b7791f; }
+  .admin-page .btn-outline-light { background: #fff; border-color: #eadfce; }
+
+  /* Narrower screens ----------------------------------------------------- */
+  @media (max-width: 1280px) {
+    .admin-page .bento-att { grid-column: span 12; grid-row: auto; }
+    .admin-page .bento-num,
+    .admin-page .bento-num.bento-wide { grid-column: span 6; }
+    .admin-page .bento-setup { grid-column: span 5; }
+    .admin-page .bento-students { grid-column: span 7; }
+    .admin-page .bento-view { grid-column: span 5; }
+  }
+  @media (max-width: 900px) {
+    .admin-page .app-container { padding: 0 !important; gap: 0 !important; }
+    .admin-page .top-nav { border-radius: 0 24px 24px 0 !important; }
+    /* Clear the menu button, which sits over the drawer's top corner. */
+    .admin-page .top-nav { padding-top: 66px !important; }
+    .admin-page .bento-setup,
+    .admin-page .bento-students,
+    .admin-page .bento-view { grid-column: span 12; grid-row: auto; }
+    .admin-page .bento-att .bento-big { font-size: 3rem; }
+    .admin-page .workspace-title { font-size: 1.3rem; }
+    .admin-page .mobile-menu-btn { background: var(--bento-navy, #1b2a47); }
+  }
+  @media (max-width: 1024px) {
+    .admin-page .top-nav { padding-left: 14px !important; padding-right: 14px !important; padding-bottom: 20px !important; }
+    .admin-page .nav-actions .nav-profile { display: flex !important; }
+    .admin-page .nav-actions { flex-direction: column !important; }
+    .admin-page .nav-actions .btn-logout {
+      background: transparent !important; color: #c6d0e2 !important;
+    }
+    .admin-page .workspace-topbar { padding: 6px 2px !important; }
+  }
+  @media (max-width: 560px) {
+    .admin-page .bento-num,
+    .admin-page .bento-num.bento-wide { grid-column: span 12; }
+    .admin-page .bento-big { font-size: 2rem; }
+    .admin-page .workspace-tools .workspace-tool:not(.notification-pill) { display: none; }
+  }
+
 </style>
 
 <!-- LOGIN VIEW (hidden by default to avoid popup after /auth login) -->
@@ -2694,45 +3212,54 @@
   <div class="app-container">
     <!-- TOP NAV -->
     <div class="top-nav" id="adminSidebar">
+      <!-- The school's name appears once on this page: here. The bar above
+           the content greets the admin instead of repeating it, and the
+           product name sits as a small line under the school, not as a
+           heading of its own. The logo is the school's own and is the
+           control that changes it. -->
       <div class="nav-brand">
-        <div class="brand-mark"><img src="/kidba_assets/img/3d_school.png" alt="School 3D icon"></div>
+        <div class="brand-mark workspace-brand-asset" id="schoolAdminLogoClickArea" title="Click to change school logo" role="button" tabindex="0">
+          <img id="schoolAdminLogoImg" src="/kidba_assets/img/3d_school.png" alt="School logo">
+          <div class="sidebar-school-cam-badge"><i class="fas fa-camera"></i></div>
+        </div>
+        <input id="schoolAdminLogoInput" type="file" accept="image/*" class="d-none">
         <div class="brand-copy">
-          <div class="brand-kicker">Imaan & Akhlaq</div>
-          <div class="brand-title-row">
-            <div class="brand-title" id="sidebarSchoolName">School Admin</div>
-          </div>
+          <div class="brand-title" id="sidebarSchoolName">Your school</div>
+          <div class="brand-kicker">School admin</div>
         </div>
       </div>
       <div class="nav-center">
         <ul class="nav-links">
-          <li class="active" id="nav-overview" onclick="switchAdminTab('overview')">Dashboard</li>
-          <li id="nav-parents" onclick="switchAdminTab('parents')">Parents</li>
-          <li id="nav-teachers" onclick="switchAdminTab('teachers')">Teachers</li>
-          <li id="nav-students" onclick="switchAdminTab('students')">Students</li>
+          <li class="active" id="nav-overview" onclick="switchAdminTab('overview')">Overview</li>
           <li id="nav-attendance" onclick="switchAdminTab('attendance')">Attendance</li>
-          <li id="nav-settings" onclick="switchAdminTab('settings')">Settings</li>
           <!-- Not a tab: the wall is its own page, and it is web only. Shown
                only to community schools, and never inside the Android app —
                see wireWallLink(). -->
           <li id="nav-wall" class="d-none" onclick="window.location.href='/school-wall'">School Wall</li>
+          <li class="nav-sep" aria-hidden="true">People</li>
+          <li id="nav-students" onclick="switchAdminTab('students')">Students</li>
+          <li id="nav-teachers" onclick="switchAdminTab('teachers')">Teachers</li>
+          <li id="nav-parents" onclick="switchAdminTab('parents')">Parents</li>
+          <li class="nav-sep" aria-hidden="true">School</li>
+          <li id="nav-settings" onclick="switchAdminTab('settings')">Settings</li>
         </ul>
       </div>
       <div class="nav-actions">
-        <div class="nav-profile" id="adminAvatarClickArea" title="Click to change profile photo" style="cursor:pointer; position:relative;">
-          <div style="position:relative; display:inline-block;">
-            <img id="adminNavProfilePhoto" src="https://ui-avatars.com/api/?name=Admin&background=243d6b&color=fff" class="avatar-mini" style="border-radius:50%;">
-            <div style="position:absolute; bottom:-2px; right:-2px; background:#D63678; border-radius:50%; width:14px; height:14px; display:flex; align-items:center; justify-content:center; border:1.5px solid #fff; pointer-events:none;">
-              <i class="fas fa-camera" style="color:#fff; font-size:6px;"></i>
-            </div>
+        <div class="nav-profile" id="adminAvatarClickArea" title="Click to change profile photo">
+          <div class="nav-profile-photo">
+            <img id="adminNavProfilePhoto" src="https://ui-avatars.com/api/?name=Admin&background=1b2a47&color=cb955d" class="avatar-mini" alt="">
+            <div class="nav-profile-cam"><i class="fas fa-camera"></i></div>
           </div>
           <div>
             <strong id="navAdminName">School Admin</strong>
-            <span>Administrator access</span>
+            <span>Administrator</span>
           </div>
         </div>
         <input type="file" id="adminProfileFileInput" accept="image/*" style="display:none;">
-        <button class="btn-outline-light btn-home-nav" type="button" onclick="window.location.href='auth.html'"><i class="fas fa-house"></i><span>Home</span></button>
-        <button class="btn-outline-light btn-logout" type="button" onclick="logoutAdmin()"><i class="fas fa-sign-out-alt"></i><span>Log out</span></button>
+        <div class="nav-action-row">
+          <button class="btn-outline-light btn-home-nav" type="button" onclick="window.location.href='auth.html'"><i class="fas fa-house"></i><span>Home</span></button>
+          <button class="btn-outline-light btn-logout" type="button" onclick="logoutAdmin()"><i class="fas fa-sign-out-alt"></i><span>Log out</span></button>
+        </div>
       </div>
     </div>
 
@@ -2740,141 +3267,103 @@
     <div class="main-content">
       <div class="workspace-topbar">
         <div class="workspace-heading">
-            <div class="workspace-brand-asset" id="schoolAdminLogoClickArea" title="Click to change school logo" role="button" tabindex="0" style="position:relative; cursor:pointer; overflow:visible;">
-              <img id="schoolAdminLogoImg" src="/kidba_assets/img/3d_school.png" alt="School logo" style="width:100%; height:100%; object-fit:cover; border-radius:18px;">
-              <div class="sidebar-school-cam-badge"><i class="fas fa-camera"></i></div>
-            </div>
-            <input id="schoolAdminLogoInput" type="file" accept="image/*" class="d-none">
-            <div class="workspace-title-group">
-            <span class="workspace-kicker">Imaan &amp; Akhlaq</span>
-            <div class="workspace-title" id="workspaceSchoolTitle">School Dashboard</div>
-            <div class="workspace-subtitle">Manage your school operations, teachers, students and attendance.</div>
+          <div class="workspace-title-group">
+            <h1 class="workspace-title" id="workspaceGreeting">Assalamu Alaikum</h1>
+            <div class="workspace-subtitle" id="workspaceDate"></div>
           </div>
         </div>
         <div class="workspace-tools">
+          <!-- The class filter is a view setting for the whole overview, so
+               it lives with the other page controls rather than in a card. -->
+          <label class="class-filter-wrap" title="Choose which class the overview shows">
+            <i class="far fa-calendar"></i>
+            <span class="class-filter-label visually-hidden">Class filter</span>
+            <select id="classFilterSelect" class="class-filter-select" onchange="applyClassFilter(this.value)">
+              <option value="all">All Classes</option>
+            </select>
+            <span id="classFilterSummary" class="filter-summary visually-hidden">Showing every active class</span>
+          </label>
           <button class="workspace-tool" type="button" aria-label="Search"><i class="fas fa-search"></i></button>
           <button class="workspace-tool notification-pill" type="button" aria-label="Notifications">
             <i class="far fa-bell"></i>
             <span>3</span>
           </button>
-          <div class="workspace-admin-chip">
-            <i class="fas fa-user-circle"></i>
-            <div>
-              <strong id="workspaceAdminName">School Admin</strong>
-              <span>Administrator</span>
-            </div>
-          </div>
+          <!-- Kept for the script that fills it; the name is shown in the
+               sidebar, so the bar does not say it a second time. -->
+          <strong id="workspaceAdminName" class="d-none">School Admin</strong>
         </div>
       </div>
-      
-      <!-- OVERVIEW TAB -->
+
+      <!-- OVERVIEW TAB
+           A bento grid: one large tile for today's attendance, four number
+           tiles, then setup, the student list and the class view. Every id
+           the script writes into is unchanged. -->
       <div id="tab-overview" class="fade-in tab-panel">
-        <div class="role-overview-grid">
-        <!-- Show the next setup step while the school prepares its workspace.
-        -->
-        <div id="onboardingChecklist" class="d-none" style="background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:18px 20px; margin-bottom:18px;">
-          <div style="display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-            <h3 style="margin:0; font-size:1.05rem; font-weight:800; color:#0f172a;">Set up your school</h3>
-            <span id="onboardingProgress" style="font-size:0.82rem; font-weight:700; color:#64748b;"></span>
-          </div>
-          <div id="onboardingSteps" style="margin-top:14px; display:flex; flex-direction:column; gap:10px;"></div>
-        </div>
+        <div class="bento-grid">
 
-          <section class="surface-card role-overview-card" aria-labelledby="school-activity-title">
-            <h2 id="school-activity-title">Recent student activity</h2>
-            <p id="schoolRecentActivity" aria-live="polite">Loading your roster…</p>
-            <button type="button" class="btn-outline-light" onclick="switchAdminTab('attendance')">View attendance</button>
+          <section class="bento-tile bento-att" aria-labelledby="bento-att-title">
+            <div class="bento-label" id="bento-att-title">Attendance today</div>
+            <div class="bento-att-body">
+              <div>
+                <div class="bento-big" id="attendancePresentPercent">0%</div>
+                <p class="bento-sub" id="schoolRecentActivity" aria-live="polite">Loading your roster…</p>
+              </div>
+              <div class="attendance-ring" id="attendanceRing">
+                <div class="attendance-ring-center"><span>present</span></div>
+              </div>
+            </div>
+            <div class="bento-att-legend">
+              <div><span class="legend-swatch present"></span>Present<strong id="attendancePresentCount">0</strong></div>
+              <div><span class="legend-swatch absent"></span>Absent<strong id="attendanceAbsentCount">0</strong></div>
+              <div><span class="legend-swatch leave"></span>Pending<strong id="attendanceLeaveCount">0</strong></div>
+            </div>
+            <button type="button" class="bento-att-btn" onclick="switchAdminTab('attendance')">View attendance <i class="fas fa-arrow-right"></i></button>
           </section>
-        </div>
 
-        <!-- The page title lives once, in the bar above (it carries the
-             school's own name). This header used to repeat it as an eyebrow
-             plus an <h1> reading "Dashboard", so the top of the page said the
-             same thing three times before the first number. What is left is
-             the control that actually does something. -->
-        <div class="section-header actions-only">
-          <div class="section-actions">
-            <label class="class-filter-wrap">
-              <span class="class-filter-label">Class filter</span>
-              <select id="classFilterSelect" class="class-filter-select" onchange="applyClassFilter(this.value)">
-                <option value="all">All Classes</option>
-              </select>
-              <span id="classFilterSummary" class="filter-summary">Showing every active class</span>
-            </label>
-
-          </div>
-        </div>
-
-        <!-- The six numbers this page opens on. They used to be a purple
-             gradient banner and three full-bleed colour tiles, each with a 3D
-             thumbnail sitting on top of the number; the ids are unchanged, so
-             the JS that fills them is untouched. -->
-        <div class="ds-stats ds-stats-4">
-          <div class="ds-stat">
-            <span class="ds-stat-icon"><i class="fas fa-layer-group"></i></span>
-            <span class="ds-stat-body">
-              <span class="ds-stat-label">Current view</span>
-              <strong class="ds-stat-value" id="heroScopeLabel" style="font-size:1.125rem;">All Classes</strong>
-              <span class="ds-stat-meta"><span id="statClassesInScope">0</span> classes tracked</span>
-            </span>
+          <div class="bento-tile bento-num bento-pink">
+            <span class="bento-ico"><i class="fas fa-user-graduate"></i></span>
+            <div class="bento-label">Students</div>
+            <strong class="bento-big" id="statStudents">0</strong>
+            <span class="bento-sub" id="studentsMeta">No students in this view</span>
           </div>
 
-          <div class="ds-stat is-info">
-            <span class="ds-stat-icon"><i class="fas fa-chart-line"></i></span>
-            <span class="ds-stat-body">
-              <span class="ds-stat-label">Average XP</span>
-              <strong class="ds-stat-value" id="statPoints">0 XP</strong>
-              <span class="ds-stat-meta" id="statPointsMeta">No student activity yet</span>
-            </span>
+          <div class="bento-tile bento-num bento-green bento-wide">
+            <span class="bento-ico"><i class="fas fa-chalkboard-teacher"></i></span>
+            <div class="bento-label">Teachers</div>
+            <strong class="bento-big" id="statTeachers">0</strong>
+            <span class="bento-sub" id="teachersMeta">No teachers in this view</span>
           </div>
 
-          <div class="ds-stat">
-            <span class="ds-stat-icon"><i class="fas fa-users"></i></span>
-            <span class="ds-stat-body">
-              <span class="ds-stat-label">People in view</span>
-              <strong class="ds-stat-value" id="statTotalPop">0</strong>
-              <span class="ds-stat-meta" id="statPopulationMeta">0 teachers and students</span>
-            </span>
+          <div class="bento-tile bento-num">
+            <span class="bento-ico bento-ico-orange"><i class="fas fa-chart-line"></i></span>
+            <div class="bento-label">Average XP</div>
+            <strong class="bento-big" id="statPoints">0 XP</strong>
+            <span class="bento-sub" id="statPointsMeta">No student activity yet</span>
           </div>
 
-          <div class="ds-stat is-positive">
-            <span class="ds-stat-icon"><i class="fas fa-chalkboard-teacher"></i></span>
-            <span class="ds-stat-body">
-              <span class="ds-stat-label">Teachers</span>
-              <strong class="ds-stat-value" id="statTeachers">0</strong>
-              <span class="ds-stat-meta" id="teachersMeta">No teachers in this view</span>
-            </span>
+          <div class="bento-tile bento-num bento-peach bento-wide">
+            <span class="bento-ico"><i class="fas fa-envelope-open-text"></i></span>
+            <div class="bento-label">Pending invites</div>
+            <strong class="bento-big" id="statPending">0</strong>
+            <span class="bento-sub" id="pendingMeta">No pending invites</span>
           </div>
 
-          <div class="ds-stat is-accent">
-            <span class="ds-stat-icon"><i class="fas fa-user-graduate"></i></span>
-            <span class="ds-stat-body">
-              <span class="ds-stat-label">Students</span>
-              <strong class="ds-stat-value" id="statStudents">0</strong>
-              <span class="ds-stat-meta" id="studentsMeta">No students in this view</span>
-            </span>
-          </div>
+          <!-- Show the next setup step while the school prepares its
+               workspace. Hidden once every required step is done, and the
+               grid closes up around it. -->
+          <section id="onboardingChecklist" class="bento-tile bento-setup d-none" aria-labelledby="bento-setup-title">
+            <h2 id="bento-setup-title">Finish your setup</h2>
+            <div class="bento-setup-head">
+              <div class="bento-setup-ring" id="onboardingRing"><span id="onboardingPercent">0%</span></div>
+              <span class="bento-sub" id="onboardingProgress"></span>
+            </div>
+            <div id="onboardingSteps" class="bento-setup-steps"></div>
+          </section>
 
-          <div class="ds-stat is-warning">
-            <span class="ds-stat-icon"><i class="fas fa-envelope-open-text"></i></span>
-            <span class="ds-stat-body">
-              <span class="ds-stat-label">Pending Invites</span>
-              <strong class="ds-stat-value" id="statPending">0</strong>
-              <span class="ds-stat-meta" id="pendingMeta">No pending invites</span>
-            </span>
-          </div>
-        </div>
-
-        <div class="overview-lower-grid">
-          <div class="widget-panel widget-table-shell">
-            <div class="subsection-toolbar">
-              <div class="widget-heading-main">
-                <h2 style="font-size:0.98rem; font-weight:800; margin:0; color:#1e293b;">Students List</h2>
-              </div>
-              <div style="font-size:0.78rem; font-weight:700; color:#94a3b8; display:flex; gap:12px; flex-wrap:wrap;">
-                <span class="surface-note"><i class="far fa-clock"></i> Performance tracker</span>
-                <span class="scope-badge" id="activeScopeBadge">All Classes</span>
-              </div>
+          <section class="bento-tile bento-students widget-table-shell" aria-labelledby="bento-students-title">
+            <div class="bento-tile-head">
+              <h2 id="bento-students-title">Students</h2>
+              <span class="scope-badge" id="activeScopeBadge">All Classes</span>
             </div>
             <div class="table-header-row mb-2">
               <div class="col-1">Full Name <i class="fas fa-chevron-up ms-1"></i></div>
@@ -2887,57 +3376,33 @@
             <div id="studentTableBody">
               <!-- Loaded via JS -->
             </div>
-          </div>
-          <div class="panel-stack">
-            <div class="widget-panel compact">
-              <div class="widget-heading">
-                <div class="widget-heading-main">
-                  <strong>Attendance Summary</strong>
-                </div>
-                <span>Today</span>
-              </div>
-              <div class="attendance-widget">
-                <div class="attendance-ring" id="attendanceRing">
-                  <div class="attendance-ring-center">
-                    <strong id="attendancePresentPercent">0%</strong>
-                    <span>Present</span>
-                  </div>
-                </div>
-                <div class="chart-legend">
-                  <div><span class="legend-swatch present"></span>Present <strong id="attendancePresentCount">0</strong></div>
-                  <div><span class="legend-swatch absent"></span>Absent <strong id="attendanceAbsentCount">0</strong></div>
-                  <div><span class="legend-swatch leave"></span>Pending <strong id="attendanceLeaveCount">0</strong></div>
-                </div>
-              </div>
-            </div>
-            <div class="widget-panel compact">
-              <div class="widget-heading">
-                <div class="widget-heading-main">
-                  <strong>Operations Mix</strong>
-                </div>
-                <span>Live</span>
-              </div>
-              <div class="mix-bars">
-                <div class="mix-bar-row">
-                  <span>Students</span>
-                  <div class="mix-bar-track"><span class="mix-bar-fill students" id="mixStudentsBar"></span></div>
-                  <strong id="mixStudentsValue">0</strong>
-                </div>
-                <div class="mix-bar-row">
-                  <span>Teachers</span>
-                  <div class="mix-bar-track"><span class="mix-bar-fill teachers" id="mixTeachersBar"></span></div>
-                  <strong id="mixTeachersValue">0</strong>
-                </div>
-                <div class="mix-bar-row">
-                  <span>Pending</span>
-                  <div class="mix-bar-track"><span class="mix-bar-fill pending" id="mixPendingBar"></span></div>
-                  <strong id="mixPendingValue">0</strong>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+          </section>
 
+          <section class="bento-tile bento-view" aria-labelledby="bento-view-title">
+            <div class="bento-label" id="bento-view-title">Current view</div>
+            <strong class="bento-view-name" id="heroScopeLabel">All Classes</strong>
+            <span class="bento-sub"><span id="statClassesInScope">0</span> classes · <span id="statTotalPop">0</span> people</span>
+            <span class="bento-sub d-none" id="statPopulationMeta">0 teachers and 0 students</span>
+            <div class="mix-bars">
+              <div class="mix-bar-row">
+                <span>Students</span>
+                <div class="mix-bar-track"><span class="mix-bar-fill students" id="mixStudentsBar"></span></div>
+                <strong id="mixStudentsValue">0</strong>
+              </div>
+              <div class="mix-bar-row">
+                <span>Teachers</span>
+                <div class="mix-bar-track"><span class="mix-bar-fill teachers" id="mixTeachersBar"></span></div>
+                <strong id="mixTeachersValue">0</strong>
+              </div>
+              <div class="mix-bar-row">
+                <span>Pending</span>
+                <div class="mix-bar-track"><span class="mix-bar-fill pending" id="mixPendingBar"></span></div>
+                <strong id="mixPendingValue">0</strong>
+              </div>
+            </div>
+          </section>
+
+        </div>
       </div>
 
       <!-- TEACHERS TAB -->
@@ -4617,6 +5082,30 @@
   }
 
   /**
+   * The bar above the content greets the admin by first name and gives the
+   * date. It used to repeat the school's name, which the sidebar already
+   * shows; a greeting is the one thing up there that is not said elsewhere.
+   */
+  function renderWorkspaceGreeting(fullName) {
+    const greetingEl = document.getElementById('workspaceGreeting');
+    const dateEl = document.getElementById('workspaceDate');
+    const first = String(fullName || '').trim().split(/\s+/)[0];
+    if (greetingEl) {
+      greetingEl.textContent = 'Assalamu Alaikum';
+      if (first) {
+        greetingEl.append(', ');
+        const nameEl = document.createElement('span');
+        nameEl.textContent = first;
+        greetingEl.append(nameEl);
+      }
+    }
+    if (dateEl) {
+      dateEl.textContent = new Date().toLocaleDateString(undefined,
+        { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    }
+  }
+
+  /**
    * The four steps a community school works through, in the order the data
    * forces: classes, then roster, then consent, then the wall.
    *
@@ -4677,22 +5166,26 @@
     if (next === -1) { box.classList.add('d-none'); return; }
     box.classList.remove('d-none');
 
-    document.getElementById('onboardingProgress').textContent = doneCount + ' of ' + requiredSteps.length + ' steps complete';
+    document.getElementById('onboardingProgress').textContent = doneCount + ' of ' + requiredSteps.length + ' steps done';
+    const percent = Math.round((doneCount / requiredSteps.length) * 100);
+    const percentEl = document.getElementById('onboardingPercent');
+    if (percentEl) percentEl.textContent = percent + '%';
+    const ringEl = document.getElementById('onboardingRing');
+    if (ringEl) ringEl.style.setProperty('--pct', percent + '%');
 
+    // Done steps fold to one line; the next step carries the button.
     list.innerHTML = steps.map((step, index) => {
-      const mark = step.done
-        ? '<i class="fas fa-circle-check" style="color:#16a34a;"></i>'
-        : '<span style="display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; border-radius:50%; border:2px solid #cbd5e1; font-size:0.7rem; font-weight:800; color:#94a3b8;">' + (index + 1) + '</span>';
+      const state = step.done ? ' is-done' : (index === next ? ' is-next' : '');
+      const mark = step.done ? '<i class="fas fa-check"></i>' : String(index + 1);
       const button = (!step.done && step.action)
-        ? '<button type="button" class="' + (index === next ? 'btn-solid' : 'btn-outline-light') +
-          '" onclick="' + step.run + '">' + escapeHtml(step.action) + '</button>'
+        ? '<button type="button" class="role-setup-btn" onclick="' + step.run + '">' +
+          escapeHtml(step.action) + ' <i class="fas fa-arrow-right"></i></button>'
         : '';
-      return '<div class="role-setup-row' + (index === next ? ' is-next' : '') + '">' +
-        '<div style="flex:0 0 20px; text-align:center;">' + mark + '</div>' +
-        '<div style="flex:1 1 auto; min-width:0;">' +
-          '<div style="font-weight:800; color:' + (step.done ? '#94a3b8' : '#0f172a') + ';">' + escapeHtml(step.label) + '</div>' +
-          '<div style="font-size:0.82rem; color:#64748b; font-weight:600;">' + escapeHtml(step.hint) + '</div>' +
-        '</div>' + button +
+      const hint = step.done ? '' : '<div class="role-setup-hint">' + escapeHtml(step.hint) + '</div>';
+      return '<div class="role-setup-row' + state + '">' +
+        '<span class="role-setup-num">' + mark + '</span>' +
+        '<div class="role-setup-text"><div class="role-setup-label">' + escapeHtml(step.label) + '</div>' + hint + '</div>' +
+        button +
       '</div>';
     }).join('');
   }
@@ -5007,6 +5500,7 @@
           const nameEl = document.getElementById('setSchoolName'); if (nameEl) nameEl.value = currentAdminSession.name || "School Admin";
           const adminNameEl = document.getElementById('navAdminName'); if (adminNameEl) adminNameEl.textContent = currentAdminSession.name || 'School Admin';
           const workspaceAdminEl = document.getElementById('workspaceAdminName'); if (workspaceAdminEl) workspaceAdminEl.textContent = currentAdminSession.name || 'School Admin';
+          renderWorkspaceGreeting(currentAdminSession.name);
           const adminNavPhoto = document.getElementById('adminNavProfilePhoto');
           if (adminNavPhoto && currentAdminSession.photoURL) adminNavPhoto.src = currentAdminSession.photoURL;
           const adminEmailEl = document.getElementById('settingsAdminEmail'); if (adminEmailEl) adminEmailEl.value = currentAdminSession.email || '';
@@ -5146,6 +5640,9 @@
         // Kept for the export filename, so files from two schools landing in
         // the same inbox are not both called "students.csv".
         currentSchoolName = schoolData.name || '';
+        // The one place the page names the school (see the sidebar markup).
+        const sidebarSchoolEl = document.getElementById('sidebarSchoolName');
+        if (sidebarSchoolEl && currentSchoolName) sidebarSchoolEl.textContent = currentSchoolName;
         // Absent on every school that registered before community schools
         // existed, and those are full-time — so the default is not 'weekly'.
         currentSchoolType = schoolData.type === 'weekly' ? 'weekly' : 'full_time';
@@ -5515,7 +6012,9 @@
     const absentPercent = totalAttendance ? Math.round((absentCount / totalAttendance) * 100) : 0;
     const attendanceRing = document.getElementById('attendanceRing');
     if (attendanceRing) {
-      attendanceRing.style.background = 'conic-gradient(#243d6b 0% ' + presentPercent + '%, #ea8300 ' + presentPercent + '% ' + (presentPercent + absentPercent) + '%, #cb955d ' + (presentPercent + absentPercent) + '% 100%)';
+      // Drawn on the navy attendance tile: gold for present, pink for
+      // absent, a faint ring for the rest.
+      attendanceRing.style.background = 'conic-gradient(#cb955d 0% ' + presentPercent + '%, #e0558f ' + presentPercent + '% ' + (presentPercent + absentPercent) + '%, rgba(255,255,255,0.14) ' + (presentPercent + absentPercent) + '% 100%)';
     }
     document.getElementById('attendancePresentPercent').textContent = presentPercent + '%';
     document.getElementById('attendancePresentCount').textContent = String(presentCount);
