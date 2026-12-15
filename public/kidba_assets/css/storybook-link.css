@@ -1,0 +1,110 @@
+/*
+ * Storybook look for the pages an organisation's links open:
+ * /s (student PIN), /join (school registration) and /organisation-invite.
+ * The same sky, hills, logo ring and pink-orange button as /auth, so a link
+ * feels like the same site the person will sign in to afterwards.
+ *
+ * Each page links this file AFTER its own <style>, so these rules win on
+ * order without !important.
+ */
+
+.sb-sky {
+  position: relative;
+  min-height: 100vh;
+  background: linear-gradient(180deg, #bfe3ff 0%, #e6f4ff 45%, #fff6e8 100%);
+  overflow-x: hidden;
+}
+
+/* Scenery sits behind everything and never takes a click. */
+.sb-scene { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.sb-sun { position: absolute; top: 60px; right: 18%; width: 90px; height: 90px; border-radius: 50%; background: #ffd25e; box-shadow: 0 0 0 18px rgba(255,210,94,.25); }
+.sb-cloud { position: absolute; background: #fff; border-radius: 999px; opacity: .85; }
+.sb-cloud::before, .sb-cloud::after { content: ""; position: absolute; background: #fff; border-radius: 50%; }
+.sb-c1 { width: 180px; height: 50px; top: 90px; left: 8%; }
+.sb-c1::before { width: 80px; height: 80px; top: -40px; left: 30px; }
+.sb-c1::after  { width: 60px; height: 60px; top: -26px; left: 90px; }
+.sb-c2 { width: 220px; height: 56px; top: 170px; right: 6%; }
+.sb-c2::before { width: 90px; height: 90px; top: -46px; left: 40px; }
+.sb-c2::after  { width: 70px; height: 70px; top: -30px; left: 115px; }
+.sb-hill { position: absolute; bottom: -170px; border-radius: 50%; }
+.sb-h1 { width: 900px; height: 320px; left: -220px; background: #a7dca0; }
+.sb-h2 { width: 1000px; height: 340px; right: -280px; background: #8ccf8a; }
+
+/* Content above the scenery */
+.sb-sky > :not(.sb-scene) { position: relative; z-index: 1; }
+
+/* ---- The card ---- */
+.sb-card {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  margin: 62px auto 0;
+  background: #fff;
+  border: 0;
+  border-radius: 32px;
+  padding: 76px 28px 28px;
+  box-shadow: 0 24px 60px rgba(30,45,90,.16);
+  text-align: center;
+  color: #1e2d5a;
+}
+.sb-card.sb-wide { max-width: 500px; }
+
+.sb-ring {
+  position: absolute; top: -62px; left: 50%; transform: translateX(-50%);
+  width: 124px; height: 124px; border-radius: 50%; padding: 6px;
+  background: linear-gradient(135deg, #ff8fb8, #ffc35a);
+  box-shadow: 0 14px 30px rgba(30,45,90,.18);
+}
+.sb-ring img, .sb-ring .sb-initials {
+  width: 100%; height: 100%; border-radius: 50%; border: 4px solid #fff; display: block;
+}
+.sb-ring img { object-fit: cover; }
+.sb-ring .sb-initials {
+  background: #1e2d5a; color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Fredoka', system-ui, sans-serif; font-size: 2.1rem; font-weight: 600;
+}
+
+.sb-title {
+  font-family: 'Fredoka', system-ui, sans-serif;
+  font-size: 1.7rem; line-height: 1.2; font-weight: 600; color: #1e2d5a; margin: 0 0 4px;
+}
+.sb-sub { color: #6b7a90; font-weight: 600; font-size: .95rem; margin: 0 0 22px; line-height: 1.5; }
+
+.sb-card label { color: #1e2d5a !important; }
+.sb-card input {
+  background: #f6f8fc !important;
+  border: 2px solid #e6ecf5 !important;
+  border-radius: 14px !important;
+}
+.sb-card input:focus { border-color: #ff8fb8 !important; background: #fff !important; box-shadow: none !important; }
+
+.sb-btn {
+  display: block; width: 100%; height: 56px; margin-top: 8px;
+  border: 0; border-radius: 999px; cursor: pointer;
+  font: inherit; font-size: 1.05rem; font-weight: 800; color: #fff;
+  background: linear-gradient(135deg, #ff5c9a, #ff9f43);
+  box-shadow: 0 10px 24px rgba(255,92,154,.35);
+  text-decoration: none; line-height: 56px; text-align: center;
+}
+.sb-btn:hover:not(:disabled) { filter: brightness(.96); background: linear-gradient(135deg, #ff5c9a, #ff9f43); }
+.sb-btn:disabled { opacity: .6; cursor: default; }
+
+.sb-note { text-align: center; margin: 18px auto 0; font-size: .86rem; font-weight: 700; color: #1e2d5a; opacity: .75; max-width: 440px; }
+.sb-loading { text-align: center; padding-top: 120px; font-weight: 700; color: #1e2d5a; opacity: .7; }
+
+@media (max-width: 600px) {
+  .sb-card { padding: 72px 20px 24px; border-radius: 26px; }
+  .sb-sun { right: 8%; top: 28px; width: 64px; height: 64px; }
+  .sb-cloud { display: none; }
+}
+
+/* Centre the card on the screen on every page that uses this file.
+   #spin already did this; /join and the invite page did not. */
+#join.sb-sky,
+body.sb-sky main {
+  min-height: 100vh;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 24px 18px 56px;
+}
+#jnBody, body.sb-sky main > section { width: 100%; }

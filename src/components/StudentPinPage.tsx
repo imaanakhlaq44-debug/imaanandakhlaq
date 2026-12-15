@@ -28,7 +28,6 @@ export const StudentPinPage = () => html`
 
     font-family: 'Inter', system-ui, sans-serif;
     color: var(--ink);
-    background: linear-gradient(160deg, #16294d 0%, #24406f 55%, #1b3157 100%);
     min-height: 100vh;
     display: flex; align-items: center; justify-content: center;
     padding: 24px 18px 56px;
@@ -94,10 +93,13 @@ export const StudentPinPage = () => html`
   }
   .sp-state { color: #dbe6f7; text-align: center; font-size: .95rem; }
 </style>
+<!-- Storybook look, shared with /join and /auth. After the <style> above so it wins on order. -->
+<link rel="stylesheet" href="/kidba_assets/css/storybook-link.css?v=1">
 
-<div id="spin">
+<div id="spin" class="sb-sky">
+  <div class="sb-scene" aria-hidden="true"><span class="sb-sun"></span><span class="sb-cloud sb-c1"></span><span class="sb-cloud sb-c2"></span><span class="sb-hill sb-h1"></span><span class="sb-hill sb-h2"></span></div>
   <div id="spBody" style="width:100%">
-    <div class="sp-state">Opening…</div>
+    <div class="sb-loading">Opening…</div>
   </div>
 </div>
 
@@ -145,16 +147,16 @@ export const StudentPinPage = () => html`
 
   function render() {
     body.innerHTML =
-      '<div class="sp-card">' +
-        '<img class="sp-mark" src="/kidba_assets/img/3d_school.png" alt="">' +
-        '<h1 class="sp-school">' + esc(titleise(schoolSlug) || 'Your school') + '</h1>' +
+      '<div class="sp-card sb-card">' +
+        '<div class="sb-ring"><img src="/kidba_assets/img/splash_logo.jpg" alt="Imaan &amp; Akhlaq"></div>' +
+        '<h1 class="sp-school sb-title">' + esc(titleise(schoolSlug) || 'Your school') + '</h1>' +
         '<div class="sp-org">' + esc(titleise(orgSlug)) + '</div>' +
         '<div id="spError"></div>' +
         '<div class="sp-field"><label for="spRoll">Roll number</label>' +
           '<input id="spRoll" inputmode="numeric" autocomplete="off" placeholder="31"></div>' +
         '<div class="sp-field"><label for="spPin">PIN</label>' +
           '<input id="spPin" inputmode="numeric" type="password" autocomplete="off" maxlength="4" placeholder="••••"></div>' +
-        '<button class="sp-go" id="spGo" type="button">Open my dashboard</button>' +
+        '<button class="sp-go sb-btn" id="spGo" type="button">Open my dashboard</button>' +
         '<div class="sp-foot">Your teacher gave you these on a slip. Lost it? Ask your teacher for a new PIN.</div>' +
       '</div>';
 
@@ -220,7 +222,13 @@ export const StudentPinPage = () => html`
   }
 
   if (!token) {
-    body.innerHTML = '<div class="sp-state">This link is incomplete. Ask your teacher for the full one.</div>';
+    body.innerHTML =
+      '<div class="sb-card">' +
+        '<div class="sb-ring"><img src="/kidba_assets/img/splash_logo.jpg" alt="Imaan &amp; Akhlaq"></div>' +
+        '<h1 class="sb-title">This link is not complete</h1>' +
+        '<p class="sb-sub">Ask your teacher for the full link. It ends with # and a code.</p>' +
+        '<a class="sb-btn" href="/auth">Go to sign in</a>' +
+      '</div>';
   } else {
     render();
   }

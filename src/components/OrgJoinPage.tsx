@@ -26,7 +26,6 @@ export const OrgJoinPage = () => html`
 
     font-family: 'Inter', system-ui, sans-serif;
     color: var(--ink);
-    background: linear-gradient(160deg, #eef3fb 0%, #f7f9fc 60%);
     min-height: 100vh;
     padding: 28px 18px 64px;
   }
@@ -118,10 +117,13 @@ export const OrgJoinPage = () => html`
     padding: 11px 13px; margin-top: 14px; text-align: left;
   }
 </style>
+<!-- Storybook look, shared with /s and /auth. After the <style> above so it wins on order. -->
+<link rel="stylesheet" href="/kidba_assets/css/storybook-link.css?v=1">
 
-<div id="join">
+<div id="join" class="sb-sky">
+  <div class="sb-scene" aria-hidden="true"><span class="sb-sun"></span><span class="sb-cloud sb-c1"></span><span class="sb-cloud sb-c2"></span><span class="sb-hill sb-h1"></span><span class="sb-hill sb-h2"></span></div>
   <div id="jnBody">
-    <div class="jn-state">Opening…</div>
+    <div class="sb-loading">Opening…</div>
   </div>
 </div>
 
@@ -151,16 +153,28 @@ export const OrgJoinPage = () => html`
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
   ));
 
-  function fail(message) {
-    body.innerHTML = '<div class="jn-state">' + esc(message) + '</div>';
+  function fail(title, message) {
+    body.innerHTML =
+      '<div class="sb-card">' +
+        '<div class="sb-ring"><img src="/kidba_assets/img/splash_logo.jpg" alt="Imaan &amp; Akhlaq"></div>' +
+        '<h1 class="sb-title">' + esc(title) + '</h1>' +
+        '<p class="sb-sub">' + esc(message) + '</p>' +
+        '<a class="sb-btn" href="/auth">Go to sign in</a>' +
+      '</div>';
   }
+
+  /** 'Alkhidmat Foundation' -> 'AF', for the badge on the card. */
+  const initials = (name) => String(name || '')
+    .split(/\s+/).filter(Boolean).slice(0, 2)
+    .map((w) => w.charAt(0).toUpperCase()).join('') || '?';
 
   function form(org) {
     body.innerHTML =
-      '<div class="jn-card">' +
-        '<div class="jn-kicker">Registering with</div>' +
-        '<h1 class="jn-org">' + esc(org.name) + '</h1>' +
-        '<p class="jn-lede">Register your school once. You will get your own dashboard, and your own link for your students.</p>' +
+      '<div class="jn-card sb-card sb-wide" style="text-align:left">' +
+        '<div class="sb-ring"><div class="sb-initials">' + esc(initials(org.name)) + '</div></div>' +
+        '<div class="jn-kicker" style="text-align:center">Registering with</div>' +
+        '<h1 class="jn-org sb-title" style="text-align:center">' + esc(org.name) + '</h1>' +
+        '<p class="jn-lede" style="text-align:center">Register your school once. You will get your own dashboard, and your own link for your students.</p>' +
         '<div id="jnError"></div>' +
         '<div class="jn-field"><label for="jnSchool">School name</label>' +
           '<input id="jnSchool" autocomplete="organization" placeholder="Gulshan Campus"></div>' +
@@ -173,7 +187,7 @@ export const OrgJoinPage = () => html`
         '<div class="jn-field"><label for="jnPassword">Choose a password</label>' +
           '<input id="jnPassword" type="password" autocomplete="new-password" placeholder="At least 6 characters">' +
           '<div class="jn-hint">This is how you will sign in to your school dashboard.</div></div>' +
-        '<button class="jn-submit" id="jnSubmit" type="button">Register this school</button>' +
+        '<button class="jn-submit sb-btn" id="jnSubmit" type="button">Register this school</button>' +
       '</div>';
 
     document.getElementById('jnSubmit').addEventListener('click', submit);
@@ -225,8 +239,8 @@ export const OrgJoinPage = () => html`
   function done(res) {
     const url = location.origin + res.student_path;
     body.innerHTML =
-      '<div class="jn-card" style="text-align:center">' +
-        '<div class="jn-done-mark">✓</div>' +
+      '<div class="jn-card sb-card sb-wide">' +
+        '<div class="sb-ring"><img src="/kidba_assets/img/splash_logo.jpg" alt="Imaan &amp; Akhlaq"></div>' +
         '<h1 class="jn-org">Your school is registered</h1>' +
         '<p class="jn-lede">Sign in with the email and password you just chose.</p>' +
         '<div class="jn-link-box">' +
@@ -235,7 +249,7 @@ export const OrgJoinPage = () => html`
           '<button class="jn-copy" id="jnCopy" type="button">Copy link</button>' +
         '</div>' +
         '<div class="jn-warn">Keep this link. Your students open it and sign in with the roll number and PIN you give them from your dashboard. You can always find it again there.</div>' +
-        '<button class="jn-submit" style="margin-top:18px" type="button" onclick="location.href=\\'/auth?switch=1\\'">Go to sign in</button>' +
+        '<button class="jn-submit sb-btn" style="margin-top:18px" type="button" onclick="location.href=\\'/auth?switch=1\\'">Go to sign in</button>' +
       '</div>';
 
     document.getElementById('jnCopy').addEventListener('click', async () => {
@@ -260,12 +274,12 @@ export const OrgJoinPage = () => html`
 
   async function start() {
     if (!slug || !token) {
-      return fail('This link is incomplete. Ask the organisation for the full one — it ends in a # and a code.');
+      return fail('This link is not complete', 'Ask the organisation for the full link. It ends with # and a code.');
     }
     try {
       form((await callDescribe({ slug: slug, token: token })).data);
     } catch (err) {
-      fail((err && err.message) || 'This link is not valid any more.');
+      fail('This link does not work', (err && err.message) || 'This link is not valid any more. Ask the organisation for a new one.');
     }
   }
 
