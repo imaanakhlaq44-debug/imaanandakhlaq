@@ -937,6 +937,93 @@ export const AuthPage = () => html`
 </style>
 
 
+
+<!-- ===== STORYBOOK LOOK =====
+     Sky, clouds, sun and hills behind one centred card. Comes after the
+     split-screen block above so it wins on order; the old navy left panel is
+     hidden at every width. -->
+<style>
+  html, body { background: linear-gradient(180deg,#bfe3ff 0%,#e6f4ff 45%,#fff6e8 100%) fixed !important; }
+  .auth-left-panel { display: none !important; }
+  .sb-scene { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+  .sb-sun { position: absolute; top: 60px; right: 20%; width: 90px; height: 90px; border-radius: 50%; background: #ffd25e; box-shadow: 0 0 0 18px rgba(255,210,94,.25); }
+  .sb-cloud { position: absolute; background: #fff; border-radius: 999px; opacity: .85; }
+  .sb-cloud::before, .sb-cloud::after { content: ""; position: absolute; background: #fff; border-radius: 50%; }
+  .sb-c1 { width: 180px; height: 50px; top: 90px; left: 8%; }
+  .sb-c1::before { width: 80px; height: 80px; top: -40px; left: 30px; }
+  .sb-c1::after  { width: 60px; height: 60px; top: -26px; left: 90px; }
+  .sb-c2 { width: 220px; height: 56px; top: 170px; right: 6%; }
+  .sb-c2::before { width: 90px; height: 90px; top: -46px; left: 40px; }
+  .sb-c2::after  { width: 70px; height: 70px; top: -30px; left: 115px; }
+  .sb-hill { position: absolute; bottom: -170px; border-radius: 50%; }
+  .sb-h1 { width: 900px; height: 320px; left: -220px; background: #a7dca0; }
+  .sb-h2 { width: 1000px; height: 340px; right: -280px; background: #8ccf8a; }
+
+  .auth-right-panel { position: relative; z-index: 1; background: transparent !important; margin-left: 0 !important; width: 100% !important; }
+  .auth-wrapper { background: transparent !important; }
+  .auth-wrapper.mode-login .auth-nav { display: none !important; }
+
+  /* Login card with the logo sitting on its top edge. Doubled classes beat the
+     older ".auth-wrapper.mode-login .auth-login-panel .auth-box" rules. */
+  .auth-wrapper.auth-wrapper .auth-login-panel .auth-box.auth-box {
+    position: relative !important;
+    margin-top: 62px !important;
+    border-radius: 32px !important;
+    padding: 76px 32px 30px !important;
+    border: 0 !important;
+    box-shadow: 0 24px 60px rgba(30,45,90,.16) !important;
+    max-width: 440px !important;
+  }
+  .sb-logo {
+    position: absolute; top: -62px; left: 50%; transform: translateX(-50%);
+    width: 124px; height: 124px; border-radius: 50%; padding: 6px;
+    background: linear-gradient(135deg,#ff8fb8,#ffc35a);
+    box-shadow: 0 14px 30px rgba(30,45,90,.18);
+  }
+  .sb-logo img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 4px solid #fff; display: block; }
+  .auth-login-panel .auth-box-title { text-align: center; font-size: 1.7rem !important; font-weight: 800; color: #1e2d5a; }
+  .auth-login-panel .auth-box-desc { text-align: center; color: #6b7a90; font-weight: 600; }
+
+  /* Pill tabs (inline styles set the colours; only the shape changes here) */
+  .auth-login-panel .auth-box > div:first-child,
+  .auth-register-panel > div:first-child { background: transparent !important; gap: 8px !important; padding: 0 !important; }
+  #authRightLogin, #authRightRegister, #regTabLogin, .auth-register-panel > div:first-child > button {
+    border-radius: 999px !important; padding: 12px !important; font-size: .9rem !important; letter-spacing: 0 !important;
+  }
+  #authRightLogin, #authRightRegister, .auth-register-panel > div:first-child > button { border: 0 !important; }
+  .auth-login-panel .auth-box > div:first-child > button[style*="transparent"],
+  .auth-register-panel > div:first-child > button[style*="transparent"] { background: #f1f5fb !important; }
+  .auth-view-switch { border-radius: 999px !important; }
+  .auth-view-btn { border-radius: 999px !important; }
+
+  .auth-login-panel .form-control {
+    background: #f6f8fc !important; border: 2px solid #e6ecf5 !important; border-radius: 14px !important; height: 52px;
+  }
+  .auth-login-panel .form-control:focus { border-color: #ff8fb8 !important; background: #fff !important; }
+  .auth-login-panel .btn-primary {
+    height: 56px; border-radius: 999px !important; border: 0 !important;
+    background: linear-gradient(135deg,#ff5c9a,#ff9f43) !important; color: #fff !important;
+    font-size: 1.05rem; font-weight: 800; box-shadow: 0 10px 24px rgba(255,92,154,.35);
+  }
+  .auth-login-panel .forgot-link { display: block; text-align: center; font-weight: 800; }
+  .sb-note { text-align: center; margin-top: 18px; font-size: .86rem; font-weight: 700; color: #1e2d5a; opacity: .75; }
+
+  /* Registration sits on the sky too, so give it its own white card */
+  .auth-register-panel { background: #fff; border-radius: 32px; padding: 32px; box-shadow: 0 24px 60px rgba(30,45,90,.16); }
+  @media (max-width: 600px) {
+    .auth-register-panel { padding: 22px 16px; border-radius: 24px; }
+    .auth-wrapper.auth-wrapper .auth-login-panel .auth-box.auth-box { padding: 72px 20px 24px !important; }
+    .sb-sun { right: 8%; top: 30px; width: 64px; height: 64px; }
+    /* On a phone the clouds sit behind the Sign in / Register switch and read as an empty button. */
+    .sb-cloud { display: none; }
+  }
+  @media (max-width: 1024px) {
+    .auth-wrapper.mode-login { padding-top: 40px; }
+  }
+</style>
+
+<div class="sb-scene" aria-hidden="true"><span class="sb-sun"></span><span class="sb-cloud sb-c1"></span><span class="sb-cloud sb-c2"></span><span class="sb-hill sb-h1"></span><span class="sb-hill sb-h2"></span></div>
+
 <!-- Left branding panel (only visible on desktop via CSS) -->
 <div class="auth-left-panel" id="authLeftPanel">
   <!-- Logo glow ring -->
@@ -999,8 +1086,8 @@ export const AuthPage = () => html`
     <!-- Mode switch (mobile only) -->
     <div class="auth-top-switch-wrap" style="grid-column: 1 / -1;">
       <div class="auth-view-switch">
-        <button id="authModeLogin" type="button" class="auth-view-btn active" onclick="setAuthPanel('login')">Already Registered</button>
-        <button id="authModeRegister" type="button" class="auth-view-btn" onclick="setAuthPanel('register')">New Registration</button>
+        <button id="authModeLogin" type="button" class="auth-view-btn active" onclick="setAuthPanel('login')">Sign in</button>
+        <button id="authModeRegister" type="button" class="auth-view-btn" onclick="setAuthPanel('register')">Register</button>
       </div>
     </div>
 
@@ -1012,11 +1099,11 @@ export const AuthPage = () => html`
         <button type="button" onclick="setAuthPanel('login')"
           id="regTabLogin"
           style="flex:1;padding:9px 12px;border:none;border-radius:8px;font-size:0.82rem;font-weight:700;cursor:pointer;transition:all 0.2s;font-family:'Inter',sans-serif;letter-spacing:0.02em;background:transparent;color:#64748b;">
-          &#8592; Already Registered
+          Sign in
         </button>
         <button type="button" onclick="setAuthPanel('register')"
           style="flex:1;padding:9px 12px;border:none;border-radius:8px;font-size:0.82rem;font-weight:700;cursor:pointer;transition:all 0.2s;font-family:'Inter',sans-serif;letter-spacing:0.02em;background:#1E2D5A;color:#fff;box-shadow:0 2px 8px rgba(30,45,90,0.2);">
-          New Registration
+          Register
         </button>
       </div>
 
@@ -1211,16 +1298,19 @@ export const AuthPage = () => html`
         <div style="display:flex;gap:0;margin-bottom:22px;background:#f1f5f9;border-radius:10px;padding:4px;">
           <button id="authRightLogin" type="button" onclick="setAuthPanel('login')"
             style="flex:1;padding:9px 12px;border:none;border-radius:8px;font-size:0.82rem;font-weight:700;cursor:pointer;transition:all 0.2s;font-family:'Inter',sans-serif;letter-spacing:0.02em;background:#1E2D5A;color:#fff;box-shadow:0 2px 8px rgba(30,45,90,0.2);">
-            Already Registered
+            Sign in
           </button>
           <button id="authRightRegister" type="button" onclick="setAuthPanel('register')"
             style="flex:1;padding:9px 12px;border:none;border-radius:8px;font-size:0.82rem;font-weight:700;cursor:pointer;transition:all 0.2s;font-family:'Inter',sans-serif;letter-spacing:0.02em;background:transparent;color:#64748b;">
-            New Registration
+            Register
           </button>
         </div>
 
-        <h3 class="auth-box-title">Welcome back</h3>
-        <p class="auth-box-desc">Log in to enter your portal.</p>
+        <!-- Sits on the card's top edge. Not the first child: the tab row must stay
+             first, because the mobile CSS hides .auth-box > div:first-child. -->
+        <div class="sb-logo"><img src="/kidba_assets/img/splash_logo.jpg" alt="Imaan &amp; Akhlaq" /></div>
+        <h3 class="auth-box-title">Assalamu Alaikum</h3>
+        <p class="auth-box-desc">Sign in to Imaan &amp; Akhlaq</p>
 
         <div class="form-group">
           <label class="form-label">Email or Phone Number</label>
@@ -1235,9 +1325,10 @@ export const AuthPage = () => html`
         </div>
         
         <div id="authSwitchNote" style="display:none; background:#fdf3e3; border:1px solid #f0dcb8; color:#7a4712; border-radius:10px; padding:10px 12px; font-size:0.85rem; margin-bottom:12px;"></div>
-        <button class="btn btn-primary" onclick="loginUser()">Sign In</button>
-        <a class="forgot-link" onclick="showResetModal()">Forgot your password?</a>
+        <button class="btn btn-primary" onclick="loginUser()">Sign in</button>
+        <a class="forgot-link" onclick="showResetModal()">Forgot password?</a>
       </div>
+      <p class="sb-note">For schools, teachers and families</p>
     </aside>
 
   </main>
