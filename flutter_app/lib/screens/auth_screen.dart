@@ -13,7 +13,15 @@ class AuthScreen extends StatefulWidget {
     this.createAccountLabel = 'Create an account',
     this.showGoogle = false,
     this.initialError,
+    this.onStudentPin,
+    this.onJoinOrganisation,
   });
+
+  /// School section: a child's roll number + PIN sign-in.
+  final VoidCallback? onStudentPin;
+
+  /// School section: register a school through an organisation's link.
+  final VoidCallback? onJoinOrganisation;
 
   /// An error to show when the page opens (e.g. wrong section).
   final String? initialError;
@@ -372,6 +380,20 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
+                  if (widget.onStudentPin != null)
+                    OutlinedButton.icon(
+                      key: const Key('login-student-pin'),
+                      onPressed: _busy ? null : widget.onStudentPin,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: brandNavy,
+                        minimumSize: const Size.fromHeight(50),
+                        backgroundColor: Colors.white,
+                      ),
+                      icon: const Icon(Icons.pin_outlined),
+                      label: const Text(
+                        'Student? Sign in with roll number & PIN',
+                      ),
+                    ),
                   if (widget.onCreateAccount != null)
                     TextButton(
                       key: const Key('login-create-account'),
@@ -385,6 +407,13 @@ class _AuthScreenState extends State<AuthScreen> {
                         ),
                       ),
                       child: Text(widget.createAccountLabel),
+                    ),
+                  if (widget.onJoinOrganisation != null)
+                    TextButton(
+                      key: const Key('login-join-org'),
+                      onPressed: _busy ? null : widget.onJoinOrganisation,
+                      style: TextButton.styleFrom(foregroundColor: brandNavy),
+                      child: const Text('Have an organisation link? Join here'),
                     ),
                   const SizedBox(height: 8),
                   Container(

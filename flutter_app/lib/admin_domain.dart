@@ -16,8 +16,16 @@ class SchoolMember {
     this.completed = 0,
     this.approved = 0,
     this.createdAt = '',
+    this.rollNo = '',
+    this.hasPin = false,
   });
   final String uid, name, classId, username, phone, familyUid, createdAt;
+
+  /// Roll number for the children's PIN login ('' before one is issued).
+  final String rollNo;
+
+  /// Whether a PIN was issued (only its hash is stored, never the PIN).
+  final bool hasPin;
   final MemberRole role;
   final int points, completed, approved;
 
@@ -44,6 +52,8 @@ class SchoolMember {
       completed: student.completed,
       approved: student.approved.length,
       createdAt: text('created_at'),
+      rollNo: text('roll_no'),
+      hasPin: text('pin_set_at').isNotEmpty,
     );
   }
 

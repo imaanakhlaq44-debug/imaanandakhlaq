@@ -9,6 +9,7 @@ import '../domain.dart';
 import '../teacher_domain.dart';
 import 'admin_web_screen.dart' show adminDashboardUrl;
 import 'entry_screens.dart' show BrandLogoRing, brandCream;
+import 'org_screens.dart' show ChildLoginsScreen;
 import 'ui_kit.dart';
 
 /// "1 student", "2 students".
@@ -173,6 +174,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                       onSignOut: widget.onSignOut,
                       onChooseSection: widget.onChooseSection,
                       onOpenWebsite: () => _openWebsite(context),
+                      onChildLogins: () => _openChildLogins(context),
                     ),
                   ],
                 );
@@ -280,6 +282,16 @@ class _AdminDashboardState extends State<AdminDashboard> {
           ),
     );
   }
+
+  void _openChildLogins(BuildContext context) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => ChildLoginsScreen(
+        repository: widget.repository,
+        schoolName: _schoolName,
+        students: widget.repository.schoolMembers(widget.account.schoolId),
+      ),
+    ),
+  );
 
   Future<void> _openWebsite(BuildContext context) async {
     final ok = await launchUrl(
@@ -1725,12 +1737,13 @@ class _MoreTab extends StatelessWidget {
     required this.summary,
     required this.onSignOut,
     required this.onOpenWebsite,
+    required this.onChildLogins,
     this.onChooseSection,
   });
   final Profile account;
   final String schoolName;
   final SchoolSummary summary;
-  final VoidCallback onSignOut, onOpenWebsite;
+  final VoidCallback onSignOut, onOpenWebsite, onChildLogins;
   final VoidCallback? onChooseSection;
 
   @override
@@ -1755,6 +1768,19 @@ class _MoreTab extends StatelessWidget {
       const SizedBox(height: 22),
       ListCard(
         children: [
+          ListTile(
+            key: const Key('admin-child-logins'),
+            leading: const _TileIcon(Icons.pin_rounded, brandPink),
+            title: const Text(
+              "Children's roll numbers & PINs",
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: const Text(
+              'Children sign in without email: school link, roll number, PIN.',
+            ),
+            trailing: const Icon(Icons.chevron_right_rounded, color: mutedInk),
+            onTap: onChildLogins,
+          ),
           ListTile(
             leading: const _TileIcon(Icons.language_rounded, successInk),
             title: const Text(

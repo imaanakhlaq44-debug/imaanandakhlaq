@@ -5,6 +5,7 @@ import '../data/registration.dart';
 import '../entry_kind.dart';
 import 'guest_shell.dart';
 import 'auth_screen.dart';
+import 'org_screens.dart';
 import 'signup_screen.dart';
 
 class WelcomeFlow extends StatefulWidget {
@@ -26,14 +27,14 @@ class WelcomeFlow extends StatefulWidget {
 }
 
 class _WelcomeFlowState extends State<WelcomeFlow> {
-  late String _page = widget.section == AppSection.school ||
-          widget.notice != null
+  late String _page =
+      widget.section == AppSection.school || widget.notice != null
       ? 'login'
       : 'home';
   void _go(String page) => setState(() => _page = page);
   void _back() {
     if (widget.section == AppSection.school) {
-      if (_page == 'signup') {
+      if (_page != 'login') {
         _go('login');
       } else {
         widget.onChooseSection();
@@ -57,7 +58,14 @@ class _WelcomeFlowState extends State<WelcomeFlow> {
             : 'Create an account',
         showGoogle: !school,
         initialError: widget.notice,
+        onStudentPin: school ? () => _go('pin') : null,
+        onJoinOrganisation: school ? () => _go('join') : null,
       ),
+      'pin' => StudentPinLoginScreen(
+        repository: widget.repository,
+        onBack: _back,
+      ),
+      'join' => OrgJoinScreen(repository: widget.repository, onBack: _back),
       'signup' => SignupScreen(
         repository: widget.repository,
         kind: kind,
