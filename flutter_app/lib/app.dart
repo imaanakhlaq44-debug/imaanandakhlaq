@@ -13,10 +13,14 @@ import 'screens/teacher_shell.dart';
 import 'screens/admin_web_screen.dart';
 import 'screens/admin_dashboard.dart';
 import 'screens/org_screens.dart';
+import 'update/app_update.dart';
 
 class ImaanApp extends StatelessWidget {
-  const ImaanApp({super.key, required this.repository});
+  const ImaanApp({super.key, required this.repository, this.updateCheck});
   final AppRepository repository;
+
+  /// Asks for (or requires) a newer store build; null skips the check.
+  final UpdateCheck? updateCheck;
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Imaan Akhlaq Learning Hub',
@@ -26,7 +30,10 @@ class ImaanApp extends StatelessWidget {
     // On a wide web window the whole app (dialogs and menus too) lives in
     // a phone-sized frame.
     builder: (context, child) => PhoneFrame(child: child!),
-    home: LaunchGate(child: SessionGate(repository: repository)),
+    home: UpdateGate(
+      check: updateCheck,
+      child: LaunchGate(child: SessionGate(repository: repository)),
+    ),
   );
 }
 
