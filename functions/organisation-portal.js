@@ -110,21 +110,48 @@ function makeOrganisationPortal({ db, HttpsError, FieldValue, requireStaff }) {
     return { org_id: orgRef.id };
   }
 
+  // Counts only, never names. A child's name, photo and PIN stay with their
+  // own school; the organisation sees how much is happening, not who did it.
+  // Each number is a server-side count() and reads no documents.
+  async function countOf(query) {
+    try {
+      return (await query.count().get()).data().count;
+    } catch (err) {
+      // One failed count (a missing index, a quota blip) must not take the
+      // whole dashboard down with it. null shows as "—" on the page.
+      console.warn('organisation count failed', err && err.message);
+      return null;
+    }
+  }
+
+  async function schoolCounts(schoolId) {
+    const work = db.collection('activity_submissions').where('school_id', '==', schoolId);
+    const [students, activities, waiting, approved] = await Promise.all([
+      countOf(db.collection('users').where('school_id', '==', schoolId).where('role', '==', 'student')),
+      countOf(work),
+      countOf(work.where('reviewStatus', '==', 'pending_teacher')),
+      countOf(work.where('reviewStatus', '==', 'teacher_approved'))
+    ]);
+    return { students, activities, waiting, approved };
+  }
+
   async function getOrganisationDashboard(request) {
     const { caller, ref } = await organisationFor(request);
     const org = await ref.get();
     requireOrganisation(org, caller.uid);
     const schools = await db.collection('schools').where('org_id', '==', ref.id).get();
+    const rows = await Promise.all(schools.docs.map(async (school) => ({
+      school_id: school.id,
+      name: school.get('name') || '',
+      location: school.get('location') || '',
+      created_at: school.get('created_at') || '',
+      status: school.get('approval_status') || 'registered',
+      counts: await schoolCounts(school.id)
+    })));
     return {
       name: org.get('name'),
       join_path: schoolJoinPath(org),
-      schools: schools.docs.map((school) => ({
-        school_id: school.id,
-        name: school.get('name') || '',
-        location: school.get('location') || '',
-        created_at: school.get('created_at') || '',
-        status: school.get('approval_status') || 'registered'
-      })).sort((a, b) => b.created_at.localeCompare(a.created_at) || a.name.localeCompare(b.name))
+      schools: rows.sort((a, b) => b.created_at.localeCompare(a.created_at) || a.name.localeCompare(b.name))
     };
   }
 

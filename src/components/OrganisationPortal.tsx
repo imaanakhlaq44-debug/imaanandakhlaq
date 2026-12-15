@@ -56,6 +56,12 @@ export const organisationPortalPage = (page: Page) => html`
     dialog { width:min(460px,calc(100% - 32px)); border:1px solid var(--line); border-radius:14px; padding:20px; color:var(--ink); }
     dialog::backdrop { background:#16233a80; }
     dialog .row { margin-top:18px; }
+    .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-top:4px; }
+    .stat { border-radius:12px; padding:14px; background:#f5f7fc; }
+    .stat b { display:block; font-size:1.7rem; line-height:1.1; }
+    .stat span { font-size:.86rem; color:var(--soft); font-weight:600; }
+    .stat.pink { background:#fde9f1; } .stat.green { background:#e7efe3; } .stat.peach { background:#fbeedd; } .stat.blue { background:#e6eefb; }
+    td.num, th.num { text-align:right; }
   </style>
   ${page === 'invite' ? html`<!-- Storybook look, shared with /join, /s and /auth. After the <style> above so it wins on order. -->
   <link rel="stylesheet" href="/kidba_assets/css/storybook-link.css?v=1">` : ''}
@@ -70,11 +76,22 @@ ${page === 'invite'
     <p class="status" id="status" aria-live="polite">Loading your organisation…</p>
     <div id="portal" class="dashboard" hidden>
       <nav aria-label="Organisation dashboard">
-        <a href="#org-name">Overview</a>
+        <a href="#overview">Overview</a>
         <a href="#schools">Linked schools</a>
         <a href="#registration">Registration links</a>
       </nav>
       <div>
+      <section class="card" id="overview">
+        <h2>Overview</h2>
+        <p>Totals across all your schools. Children's names stay with their own school.</p>
+        <div class="stats">
+          <div class="stat blue"><b id="total-schools">0</b><span>Schools</span></div>
+          <div class="stat pink"><b id="total-students">—</b><span>Students</span></div>
+          <div class="stat green"><b id="total-activities">—</b><span>Activities done</span></div>
+          <div class="stat peach"><b id="total-waiting">—</b><span>Waiting for a teacher</span></div>
+          <div class="stat"><b id="total-approved">—</b><span>Checked by a teacher</span></div>
+        </div>
+      </section>
       <section class="card" id="registration">
         <h2>School registration link</h2>
         <p>Share this link with school heads so they can register under your organisation.</p>
@@ -89,7 +106,7 @@ ${page === 'invite'
         <input type="search" id="search-school" placeholder="Search by school or city" aria-label="Search linked schools">
         <p id="school-empty" hidden></p>
         <div class="table" id="school-table" hidden><table>
-          <thead><tr><th scope="col">School</th><th scope="col">City or area</th><th scope="col">Status</th><th scope="col">Registered</th><th scope="col">Action</th></tr></thead>
+          <thead><tr><th scope="col">School</th><th scope="col">City or area</th><th scope="col" class="num">Students</th><th scope="col" class="num">Activities</th><th scope="col" class="num">Waiting</th><th scope="col">Status</th><th scope="col">Registered</th><th scope="col">Action</th></tr></thead>
           <tbody id="school-list"></tbody>
         </table></div>
       </section>
@@ -168,9 +185,16 @@ ${page === 'invite'
         const date = new Date(school.created_at);
         const dateText = isNaN(date.getTime()) ? '—' : date.toLocaleDateString();
         const schoolStatus = ['approved', 'registered'].includes(school.status) ? 'Registered' : school.status;
-        [school.name, school.location || '—', schoolStatus, dateText].forEach((text) => {
-          row.insertCell().textContent = text;
-        });
+        const counts = school.counts || {};
+        row.insertCell().textContent = school.name;
+        row.insertCell().textContent = school.location || '—';
+        for (const key of ['students', 'activities', 'waiting']) {
+          const cell = row.insertCell();
+          cell.className = 'num';
+          cell.textContent = number(counts[key]);
+        }
+        row.insertCell().textContent = schoolStatus;
+        row.insertCell().textContent = dateText;
         const edit = document.createElement('button');
         edit.type = 'button';
         edit.className = 'secondary';
@@ -184,6 +208,25 @@ ${page === 'invite'
           dialog.showModal();
         });
         row.insertCell().append(edit);
+      }
+    }
+
+    // A count the server could not make arrives as null and shows as a dash,
+    // so a gap never reads as "nobody did anything".
+    function number(value) {
+      return typeof value === 'number' ? value.toLocaleString() : '—';
+    }
+
+    function renderTotals() {
+      el('total-schools').textContent = details.schools.length.toLocaleString();
+      for (const key of ['students', 'activities', 'waiting', 'approved']) {
+        const values = details.schools.map((school) => school.counts?.[key]);
+        const known = values.filter((value) => typeof value === 'number');
+        // Only add up when every school has a number; a partial sum would
+        // look complete and be too small.
+        el('total-' + key).textContent = known.length && known.length === values.length
+          ? number(known.reduce((sum, value) => sum + value, 0))
+          : '—';
       }
     }
 
@@ -203,6 +246,7 @@ ${page === 'invite'
         if (auth.currentUser?.uid !== user.uid) return;
         details = response;
         el('org-name').textContent = details.name;
+        renderTotals();
         renderSchools();
         showLink();
         el('portal').hidden = false;
