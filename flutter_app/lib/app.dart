@@ -137,7 +137,7 @@ class AccountGate extends StatefulWidget {
 /// Why [role] may not use [section], or null when it may. An Individual
 /// account has no school, so it never opens School. A school login may open
 /// Individual: it gets its own separate Individual space there (see
-/// [usesIndividualSpace]). Platform admins and unknown profiles are handled
+/// [usesIndividualSpace]). Unknown profiles are handled
 /// elsewhere.
 String? wrongSectionMessage(AccountRole role, AppSection section) {
   if (role == AccountRole.unknown ||
@@ -153,15 +153,14 @@ String? wrongSectionMessage(AccountRole role, AppSection section) {
 }
 
 /// Whether a login with [role] opens a separate Individual space in
-/// [section] instead of its own profile.
+/// [section] instead of its own profile. In Individual every login that is
+/// not itself an Individual account (school, organisation and platform
+/// admins included) gets its own space, so Individual never leads into a
+/// school or admin screen.
 bool usesIndividualSpace(AccountRole role, AppSection section) =>
     section == AppSection.individual &&
-    const [
-      AccountRole.student,
-      AccountRole.family,
-      AccountRole.teacher,
-      AccountRole.schoolAdmin,
-    ].contains(role);
+    role != AccountRole.individual &&
+    role != AccountRole.unknown;
 
 class _AccountGateState extends State<AccountGate> {
   late Stream<Profile?> _profile = widget.repository.profile(widget.uid);
