@@ -1455,6 +1455,7 @@ export const TeacherDashboard = () => html`
     font-family: 'Sora', sans-serif;
     font-size: 1.1rem;
     margin: 0;
+    color: #fff;
   }
   .book-reader-close {
     background: rgba(255,255,255,0.15);
@@ -1469,6 +1470,7 @@ export const TeacherDashboard = () => html`
   .book-reader-close:hover { background: var(--teacher-pink); }
   .book-reader-canvas-wrap {
     flex: 1;
+    min-height: 0;
     width: 100%;
     max-width: 900px;
     overflow-y: auto;
@@ -2839,9 +2841,14 @@ export const TeacherDashboard = () => html`
       const currentShell = getActiveBookReaderShell();
       const page = await bookReaderPdf.getPage(bookReaderPage);
       const pixelRatio = window.devicePixelRatio || 1;
+      // Fit the whole page in the reader: by width and by height. Book pages
+      // are portrait, so fitting the width alone made a page taller than the
+      // screen and a teacher only saw its top half.
       const wrapWidth = canvasWrap.clientWidth - 24;
+      const wrapHeight = canvasWrap.clientHeight - 16;
       const unscaled = page.getViewport({ scale: 1 });
-      const baseScale = Math.min(wrapWidth / unscaled.width, 1.8);
+      const fitHeight = wrapHeight > 0 ? wrapHeight / unscaled.height : Infinity;
+      const baseScale = Math.min(wrapWidth / unscaled.width, fitHeight, 1.8);
       const viewport = page.getViewport({ scale: baseScale * pixelRatio });
       const canvas = document.createElement('canvas');
       canvas.width = viewport.width;
@@ -2873,6 +2880,16 @@ export const TeacherDashboard = () => html`
 
     return true;
   }
+
+  // Refit the page when the window changes size (rotating a tablet, resizing
+  // the browser, entering full screen on a projector).
+  let bookReaderResizeTimer = null;
+  window.addEventListener('resize', function() {
+    const overlay = document.getElementById('bookReaderOverlay');
+    if (!overlay || !overlay.classList.contains('active') || !bookReaderPdf) return;
+    clearTimeout(bookReaderResizeTimer);
+    bookReaderResizeTimer = setTimeout(function() { renderBookReaderPage(0); }, 200);
+  });
 
   window.bookReaderGo = function(dir) {
     if (bookReaderRendering || bookReaderAnimating) return false;

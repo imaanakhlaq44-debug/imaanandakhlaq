@@ -3829,7 +3829,7 @@
   <div class="modal-content">
     <div class="modal-topbar">
       <div>
-        <span class="modal-kicker"><i class="fas fa-print"></i> Hand this to the parent</span>
+        <span class="modal-kicker"><i class="fas fa-print"></i> <span id="handoverKicker">Hand this to the parent</span></span>
         <h3 class="modal-title" id="handoverTitle">Account created</h3>
         <p class="modal-subtitle" id="handoverSubtitle">Copy or print this now.</p>
       </div>
@@ -6415,7 +6415,10 @@
   }
 
   /** Values here are generated codes — uppercase, digits and hyphens only. */
-  function showHandover(title, subtitle, rows) {
+  // recipient: who the admin hands the slip to. Most slips are for families;
+  // teacher logins pass 'teacher'.
+  function showHandover(title, subtitle, rows, recipient) {
+    document.getElementById('handoverKicker').textContent = 'Hand this to the ' + (recipient || 'parent');
     document.getElementById('handoverTitle').textContent = title;
     document.getElementById('handoverSubtitle').textContent = subtitle;
     document.getElementById('handoverBody').innerHTML = rows.map((row) =>
@@ -6765,7 +6768,7 @@
     showHandover('New password issued', label, [
       { label: 'Username', value: result.data.username },
       { label: 'Password', value: result.data.password }
-    ]);
+    ], 'teacher');
   };
 
   window.resetFamilyPwd = async (familyUid) => {
@@ -7030,7 +7033,7 @@
       showHandover('Teacher account created', name + (cls ? ' — ' + cls : ''), [
         { label: 'Username', value: result.data.username },
         { label: 'Password', value: result.data.password }
-      ]);
+      ], 'teacher');
       await loadDashboardData();
     } catch(err) {
       alert("Could not create the teacher account: " + err.message);
