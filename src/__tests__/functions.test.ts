@@ -234,6 +234,137 @@ describe.skipIf(!HAS_EMULATOR)('Family provisioning and migration', () => {
   })
 
   /**
+   * Paper sheets (PAPER_WORKFLOW_PLAN.md section 3). A teacher records the
+   * sheets a class filled in by hand. What matters: a whole class in one call,
+   * never a child from another school, never the same 50 points twice, and a
+   * photo only from the teacher's own staging tray.
+   */
+  describe('recording paper activity sheets', () => {
+    const TEACHER = 'paper-teacher'
+
+    async function seedPaperClass(n = 3) {
+      await db.collection('users').doc(TEACHER).set({ role: 'teacher', school_id: SCHOOL, name: 'Ms Amina' })
+      const uids: string[] = []
+      for (let i = 0; i < n; i++) {
+        const uid = 'paper-kid-' + i
+        await db.collection('users').doc(uid).set({
+          role: 'student', school_id: SCHOOL, class_id: '3', name: 'Kid ' + i, roster_only: true
+        })
+        uids.push(uid)
+      }
+      await signInAs(TEACHER)
+      return uids
+    }
+
+    it('records a whole class in one call, approved, with attendance', async () => {
+      const uids = await seedPaperClass(3)
+      const res = await call('recordActivityForStudent', {
+        book_id: 'book1', chapter_id: 'b1_c1', session_date: '2026-12-12',
+        students: uids.map((student_uid) => ({ student_uid }))
+      })
+      expect(res.recorded).toHaveLength(3)
+
+      const sub = (await db.collection('activity_submissions').doc(uids[0] + '_b1_c1').get()).data()!
+      expect(sub.source).toBe('paper')
+      expect(sub.recorded_by).toBe(TEACHER)
+      expect(sub.reviewStatus).toBe('teacher_approved')
+      expect(sub.gridState).toBeUndefined()
+      expect(sub.school_id).toBe(SCHOOL)
+
+      const gs = (await db.collection('users').doc(uids[0]).get()).data()!.game_state
+      expect(gs.points).toBe(50)
+      expect(gs.teacher_approved).toContain('b1_c1')
+      expect(gs.completed).toContain('b1_c1')
+
+      const att = await db.collection('activity_attendance')
+        .where('student_uid', '==', uids[0]).where('sessionDate', '==', '2026-12-12').get()
+      expect(att.size).toBe(1)
+    }, 60000)
+
+    it('does not award points twice for the same chapter', async () => {
+      const [uid] = await seedPaperClass(1)
+      const args = { book_id: 'book1', chapter_id: 'b1_c1', students: [{ student_uid: uid }] }
+      await call('recordActivityForStudent', args)
+      const again = await call('recordActivityForStudent', args)
+      expect(again.recorded[0].points_awarded).toBe(0)
+      const gs = (await db.collection('users').doc(uid).get()).data()!.game_state
+      expect(gs.points).toBe(50)
+      expect(gs.teacher_approved.filter((c: string) => c === 'b1_c1')).toHaveLength(1)
+    }, 60000)
+
+    it('can record without approving, and awards on approval only', async () => {
+      const [uid] = await seedPaperClass(1)
+      await call('recordActivityForStudent', {
+        book_id: 'book1', chapter_id: 'b1_c2', approve: false, students: [{ student_uid: uid }]
+      })
+      const sub = (await db.collection('activity_submissions').doc(uid + '_b1_c2').get()).data()!
+      expect(sub.reviewStatus).toBe('pending_teacher')
+      const gs = (await db.collection('users').doc(uid).get()).data()!.game_state
+      expect(gs.points).toBe(0)
+      expect(gs.completed).toContain('b1_c2')
+    }, 60000)
+
+    it('refuses a student from another school', async () => {
+      await seedPaperClass(1)
+      await db.collection('users').doc('elsewhere').set({ role: 'student', school_id: 'school-other', roster_only: true })
+      await expect(call('recordActivityForStudent', {
+        book_id: 'book1', chapter_id: 'b1_c1', students: [{ student_uid: 'elsewhere' }]
+      })).rejects.toThrow()
+      expect((await db.collection('activity_submissions').doc('elsewhere_b1_c1').get()).exists).toBe(false)
+    }, 60000)
+
+    it('refuses a chapter that is not in the books', async () => {
+      const [uid] = await seedPaperClass(1)
+      await expect(call('recordActivityForStudent', {
+        book_id: 'book1', chapter_id: 'nope', students: [{ student_uid: uid }]
+      })).rejects.toThrow()
+    }, 60000)
+
+    it('refuses a caller who is not staff — including the child', async () => {
+      const [uid] = await seedPaperClass(1)
+      await signInAs(uid)
+      await expect(call('recordActivityForStudent', {
+        book_id: 'book1', chapter_id: 'b1_c1', students: [{ student_uid: uid }]
+      })).rejects.toThrow()
+    }, 60000)
+
+    it('rejects a scan_path outside the caller\'s staging prefix', async () => {
+      const [uid] = await seedPaperClass(1)
+      const bucket = adminStorage(adminApp).bucket(BUCKET)
+      const foreign = 'paper_staging/' + SCHOOL + '/someone-else/sheet.jpg'
+      await bucket.file(foreign).save(Buffer.from('x'), { contentType: 'image/jpeg' })
+      await expect(call('recordActivityForStudent', {
+        book_id: 'book1', chapter_id: 'b1_c1', students: [{ student_uid: uid, scan_path: foreign }]
+      })).rejects.toThrow()
+      expect((await bucket.file(foreign).exists())[0]).toBe(true)
+    }, 60000)
+
+    it('moves the sheet photo next to its submission', async () => {
+      const [uid] = await seedPaperClass(1)
+      const bucket = adminStorage(adminApp).bucket(BUCKET)
+      const staged = 'paper_staging/' + SCHOOL + '/' + TEACHER + '/sheet.jpg'
+      await bucket.file(staged).save(Buffer.from('x'), { contentType: 'image/jpeg' })
+      const res = await call('recordActivityForStudent', {
+        book_id: 'book1', chapter_id: 'b1_c1', students: [{ student_uid: uid, scan_path: staged }]
+      })
+      const published = 'paper/' + SCHOOL + '/' + uid + '_b1_c1/sheet.jpg'
+      expect(res.recorded[0].scan_path).toBe(published)
+      expect((await bucket.file(published).exists())[0]).toBe(true)
+      expect((await bucket.file(staged).exists())[0]).toBe(false)
+    }, 60000)
+
+    it('a paper learner cannot submit through saveLearnerActivity either', async () => {
+      const [uid] = await seedPaperClass(1)
+      await signInAs(uid)
+      // b1_c1 has 9 questions: a well-formed save, refused only for being paper.
+      await expect(call('saveLearnerActivity', {
+        learner_uid: uid, book_id: 'book1', chapter_id: 'b1_c1',
+        cells: Array.from({ length: 9 * 7 }, () => 0), discussion_text: 'x', submit: false
+      })).rejects.toThrow(/paper/)
+    }, 60000)
+  })
+
+  /**
    * Import Roster, for a school whose parents sign in.
    *
    * The property under test is the one the old import got wrong: a row must

@@ -276,12 +276,43 @@ paper/{schoolId}/{submissionId}/{file}   moved there by the callable
 | Phase | Scope | Ships |
 |---|---|---|
 | P1 ✅ | Printable class sheets from the teacher dashboard | Children can do the activity on paper |
-| P2 | `recordActivityForStudent` + the check-off screen | Their work exists in the system |
-| P3 | Sheet scans attached to submissions | The evidence is the child's own handwriting |
-| P4 | Review modal renders paper submissions | The existing queue reads them properly |
+| P2 ✅ | `recordActivityForStudent` + the check-off screen | Their work exists in the system |
+| P3 ✅ | Sheet scans attached to submissions | The evidence is the child's own handwriting |
+| P4 ✅ | Review modal renders paper submissions | The existing queue reads them properly |
 
 P1 alone is worth shipping: a school can start using paper immediately, and
 the wall already handles photographs of the results.
+
+### What P2–P4 actually shipped
+
+- **The children sign in after all.** Organisation schools issue roll numbers
+  and PINs (`issueStudentPins`, `studentSignIn`), so a paper learner now lands
+  on the same student dashboard as everyone else (books, progress, club,
+  rankings). The one difference: each activity shows its sheet's status —
+  *Do this on your activity sheet* → *Teacher has recorded it* → *Approved,
+  +50* — with the photo when there is one, instead of the grid and Submit.
+  A paper learner is `roster_only: true` on their `/users` doc.
+- **Children cannot submit.** `firestore.rules` `isPaperLearner()` refuses a
+  roster_only caller both `create` and the owner `update` on
+  `activity_submissions`; `saveLearnerActivity` refuses them too.
+- **Record returned sheets** sits under the print controls on the teacher's
+  Activity Sheets section and reuses its chapter, class and date. Tick, add an
+  optional photo (compressed to 1600px JPEG, uploaded to `paper_staging/`) or
+  a typed answer, and record. "Approve now" is on by default; untick it and
+  the sheets wait in Reviews, where the modal shows the photo instead of a grid
+  and the existing approve button awards the points.
+- **`approve: false`** was added to the callable for that second path. Points
+  are still awarded once per chapter, whichever path approves.
+- **The logout bug that hid all of this.** The school admin dashboard signed
+  out any session that was not a school admin. Firebase shares one session
+  across a browser's tabs, so an admin who printed the PIN slips and then
+  watched a child sign in in the next tab logged that child straight out
+  ("Restoring session…" then "Authentication Required"). It now steps aside
+  and shows its login form instead.
+- **Demo data.** `flutter_app/tool/demo/seed-demo.cjs` also builds *Demo
+  Community School* (organisation *Demo Foundation*): 12 PIN students, a
+  teacher, chapter 1 recorded and approved for six children (one with a sheet
+  photo), chapter 2 recorded and waiting for approval for three.
 
 ---
 

@@ -209,10 +209,11 @@ export const StudentPinPage = () => html`
       } catch (e) { /* a browser with storage off still has the session */ }
 
       btn.textContent = 'Welcome ' + (res.name || '') + '!';
-      // The wall, not the books dashboard. A child who signs in with a slip
-      // from a community school comes for what their class did last week —
-      // their own work is one link away, on the wall's bar.
-      location.href = '/school-wall';
+      // The same student dashboard every other child gets (books, progress,
+      // club, rankings). These children work on paper, so the dashboard shows
+      // each activity's sheet status instead of the online grid; the class
+      // wall is one click away in its sidebar.
+      location.href = '/student-activities';
     } catch (err) {
       btn.disabled = false;
       btn.textContent = 'Open my dashboard';

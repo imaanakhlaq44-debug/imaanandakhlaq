@@ -318,6 +318,64 @@ describe.skipIf(!HAS_EMULATOR)('Firestore rules', () => {
     })
   })
 
+  /**
+   * A roll-number + PIN child works on paper. Their teacher records the sheet
+   * through recordActivityForStudent (Admin SDK); no client may write the
+   * submission — not the child, and not the teacher directly either.
+   * PAPER_WORKFLOW_PLAN.md sections 1 and 6.
+   */
+  describe('paper learners (roll number + PIN)', () => {
+    const PAPER = 'paper-1'
+    const asPaper = () => env.authenticatedContext(PAPER).firestore()
+
+    beforeEach(async () => {
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        const db = ctx.firestore()
+        await setDoc(doc(db, 'users', PAPER), {
+          role: 'student', school_id: SCHOOL, name: 'Zainab Ali', class_id: '3', roster_only: true
+        })
+        await setDoc(doc(db, 'activity_submissions', PAPER + '_c1'), {
+          student_uid: PAPER, school_id: SCHOOL, source: 'paper', recorded_by: TEACHER,
+          reviewStatus: 'pending_teacher'
+        })
+      })
+    })
+
+    it('reads the sheet their teacher recorded', async () => {
+      await assertSucceeds(getDoc(doc(asPaper(), 'activity_submissions', PAPER + '_c1')))
+    })
+
+    it('cannot submit an activity themselves', async () => {
+      await assertFails(setDoc(doc(asPaper(), 'activity_submissions', PAPER + '_c2'), {
+        student_uid: PAPER, school_id: SCHOOL, reviewStatus: 'pending_teacher'
+      }))
+    })
+
+    it('cannot edit what the teacher recorded', async () => {
+      await assertFails(updateDoc(doc(asPaper(), 'activity_submissions', PAPER + '_c1'), {
+        discussionText: 'changed'
+      }))
+    })
+
+    it('a teacher still cannot create a submission directly — the callable is the only route', async () => {
+      await assertFails(setDoc(doc(asTeacher(), 'activity_submissions', PAPER + '_c3'), {
+        student_uid: PAPER, school_id: SCHOOL, source: 'paper', reviewStatus: 'teacher_approved'
+      }))
+    })
+
+    it('the teacher can still approve a recorded sheet', async () => {
+      await assertSucceeds(updateDoc(doc(asTeacher(), 'activity_submissions', PAPER + '_c1'), {
+        reviewStatus: 'teacher_approved'
+      }))
+    })
+
+    it('a regular student is unaffected', async () => {
+      await assertSucceeds(setDoc(doc(asLegacy(), 'activity_submissions', LEGACY_STUDENT + '_c9'), {
+        student_uid: LEGACY_STUDENT, school_id: SCHOOL
+      }))
+    })
+  })
+
   describe('a family reaches its own children only', () => {
     it('reads its own child profile', async () => {
       await assertSucceeds(getDoc(doc(asFamily(), 'users', CHILD)))

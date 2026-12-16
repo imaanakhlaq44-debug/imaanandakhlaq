@@ -736,17 +736,20 @@ export const ActivityPage = () => html`
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-app.js";
   import { getAuth, connectAuthEmulator, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-auth.js";
   import { getFirestore, connectFirestoreEmulator, doc, getDoc, updateDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore.js";
+  import { getStorage, connectStorageEmulator, ref as storageRef, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-storage.js";
 
   const firebaseConfig = ${raw(firebaseConfigJS)};
 
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
   const db = getFirestore(app);
+  // Only for the photograph of a paper sheet; nothing on this page uploads.
+  const storage = getStorage(app);
   // Local development only. USE_EMULATORS is a build-time constant, so a
   // production build emits this block with the connect calls already dead.
   ${raw(emulatorConnectJS)}
-  connectEmulators({ auth, db,
-    connectAuthEmulator, connectFirestoreEmulator });
+  connectEmulators({ auth, db, storage,
+    connectAuthEmulator, connectFirestoreEmulator, connectStorageEmulator });
 
 
   const urlParams = new URLSearchParams(window.location.search);
@@ -768,6 +771,12 @@ export const ActivityPage = () => html`
   // that stays false until a child card has been opened — a save must bail
   // rather than fall back to the parent's uid and forge a submission.
   function hasLearner() { return !!(currentUser && identity && identity.studentUid); }
+
+  // A roll-number + PIN learner (roster_only). They read the chapter here but
+  // do the activity on a printed sheet that their teacher records; this page
+  // shows that sheet's status instead of the grid. firestore.rules refuses
+  // them a submission anyway (isPaperLearner).
+  let paperLearner = false;
   function learnerUid() { return identity ? identity.studentUid : ''; }
 
   let state = { points: 50, unlockedCount: 1, completed: [], parent_approved: [], teacher_approved: [] };
@@ -816,6 +825,7 @@ export const ActivityPage = () => html`
           currentUser.school_id = uData.school_id;
           currentUser.name = uData.name || user.displayName || 'Student';
           currentUser.role = uData.role || 'student';
+          paperLearner = uData.roster_only === true;
           if (uData.game_state) state = uData.game_state;
           identity = acResolveIdentity(user.uid, uData);
         }
@@ -835,6 +845,7 @@ export const ActivityPage = () => html`
             currentUser.school_id = uData.school_id || storedUser.school_id;
             currentUser.name = uData.name || storedUser.name || 'Student';
             currentUser.role = uData.role || storedUser.role || 'student';
+            paperLearner = uData.roster_only === true;
             if (uData.game_state) state = uData.game_state;
             identity = acResolveIdentity(storedUser.uid, uData);
           }
@@ -1505,7 +1516,7 @@ export const ActivityPage = () => html`
       }
 
       async function autosaveDraft(dayIdx) {
-        if (!hasLearner()) return;
+        if (!hasLearner() || paperLearner) return;
         const dayCells = document.querySelectorAll('.interactive-cell[data-day="' + dayIdx + '"]');
         const dayData = [];
         dayCells.forEach(c => dayData.push(parseInt(c.dataset.stateIndex) || 0));
@@ -1525,7 +1536,7 @@ export const ActivityPage = () => html`
       }
 
       async function autosaveMeta() {
-        if (!hasLearner()) return;
+        if (!hasLearner() || paperLearner) return;
         const discAns = document.getElementById('discussionAnswer').value;
         const key = 'draft_' + learnerUid() + '_' + chapterId + '_meta';
         try {
@@ -1646,6 +1657,100 @@ export const ActivityPage = () => html`
       host.insertBefore(box, host.firstChild);
     }
 
+    /**
+     * The paper sheet's status, in place of the grid, the parents' notes and
+     * the submit button. Three states, the same words the dashboard uses:
+     * not recorded yet, recorded by the teacher, approved (with points). A
+     * photo of the sheet shows when the teacher attached one.
+     */
+    async function renderPaperStatus(sub) {
+      const container = document.getElementById('activityContainer');
+      if (!container) return;
+      // Hidden, not removed: handlers elsewhere on this page look these up.
+      ['discussionAnswer', 'saveProgressBtn', 'saveAlert'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+      });
+      container.querySelectorAll('.activity-table-wrapper, .parents-section, .parents-inputs').forEach((el) => {
+        el.style.display = 'none';
+      });
+      container.querySelectorAll('p.text-center.text-muted').forEach((el) => { el.style.display = 'none'; });
+
+      const approved = !!sub && sub.reviewStatus === 'teacher_approved';
+      const redo = !!sub && sub.reviewStatus === 'needs_redo';
+      const recorded = !!sub && !redo;
+      const card = document.createElement('div');
+      card.id = 'paperStatusCard';
+      card.style.cssText = 'margin:18px auto 8px; max-width:640px; background:#fff; border-radius:20px; padding:22px 20px; box-shadow:0 10px 30px rgba(30,45,90,.12); border:2px solid ' + (approved ? '#22c55e' : recorded ? '#ea8300' : '#cbd5e1') + '; text-align:center;';
+
+      const when = (iso) => {
+        if (!iso) return '';
+        const d = new Date(String(iso).length === 10 ? iso + 'T12:00:00' : iso);
+        return isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+      };
+
+      let icon, title, body;
+      if (approved) {
+        icon = '<i class="fas fa-circle-check" style="color:#16a34a;"></i>';
+        title = 'Approved! +50 ⭐';
+        body = 'Your teacher recorded your activity sheet' + (sub.session_date ? ' on ' + when(sub.session_date) : '') + ' and approved it.';
+      } else if (redo) {
+        icon = '<i class="fas fa-rotate-left" style="color:#dc2626;"></i>';
+        title = 'Do this sheet again';
+        body = 'Your teacher gave this sheet back. Read their note above, fill in a new sheet and hand it in.';
+      } else if (recorded) {
+        icon = '<i class="fas fa-clipboard-check" style="color:#ea8300;"></i>';
+        title = 'Teacher has recorded it';
+        body = 'Your teacher has your sheet' + (sub.session_date ? ' from ' + when(sub.session_date) : '') + '. Approval and points come next.';
+      } else {
+        icon = '<i class="fas fa-file-pen" style="color:#1E2D5A;"></i>';
+        title = 'Do this on your activity sheet';
+        body = 'Your teacher gives you a printed sheet for this chapter. Fill it in by hand and give it back to your teacher. When they record it, it shows here with your points.';
+      }
+
+      card.innerHTML =
+        '<div style="font-size:2.6rem; margin-bottom:6px;">' + icon + '</div>' +
+        '<h3 style="font-family:&quot;Fredoka One&quot;, cursive; color:#1E2D5A; margin:0 0 6px;"></h3>' +
+        '<p style="color:#475569; margin:0 0 4px; font-size:1rem;"></p>' +
+        '<div id="paperSheetPhoto"></div>';
+      card.querySelector('h3').textContent = title;
+      card.querySelector('p').textContent = body;
+
+      if (sub && sub.discussionText) {
+        const ans = document.createElement('div');
+        ans.style.cssText = 'margin-top:12px; text-align:left; background:#f8fafc; border-radius:12px; padding:10px 12px; color:#334155;';
+        ans.innerHTML = '<strong style="display:block; font-size:.8rem; color:#64748b; text-transform:uppercase; letter-spacing:.05em;">Your answer</strong><span></span>';
+        ans.querySelector('span').textContent = sub.discussionText;
+        card.appendChild(ans);
+      }
+
+      const discText = document.getElementById('discussionQuestionText');
+      if (discText && discText.parentNode) discText.parentNode.insertBefore(card, discText.nextSibling);
+      else container.appendChild(card);
+
+      // The finish-reading button reads "Start Activities"; for paper it is
+      // the sheet's status that comes next.
+      const finishBtn = document.getElementById('finishReadingBtn');
+      if (finishBtn) finishBtn.innerHTML = '<i class="fas fa-check-circle" style="margin-right:6px; color:#4ade80;"></i>Done Reading — See My Sheet';
+      const endBtn = document.getElementById('endPageStartBtn');
+      if (endBtn) endBtn.innerHTML = '<i class="fas fa-file-pen"></i> See My Sheet';
+
+      if (sub && sub.scan_path) {
+        try {
+          const url = await getDownloadURL(storageRef(storage, sub.scan_path));
+          const holder = document.getElementById('paperSheetPhoto');
+          if (holder) {
+            holder.innerHTML = '<div style="margin-top:14px; font-size:.8rem; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:.05em;">Your sheet</div>' +
+              '<a target="_blank" rel="noopener"><img alt="Photo of your activity sheet" style="margin-top:6px; max-width:100%; max-height:420px; border-radius:12px; border:1px solid #e2e8f0;"></a>';
+            holder.querySelector('a').href = url;
+            holder.querySelector('img').src = url;
+          }
+        } catch (e) {
+          console.warn('Could not load the sheet photo', e);
+        }
+      }
+    }
+
     // CHECK FOR EXISTING SUBMISSION from Firebase
     const submissionId = hasLearner() ? (learnerUid() + '_' + chapterId) : null;
     let existingSub = null;
@@ -1659,8 +1764,10 @@ export const ActivityPage = () => html`
       } catch(e) { console.error("Error fetching submission", e); }
     }
 
+    if (paperLearner) await renderPaperStatus(existingSub);
+
     // ── Load existing day drafts (if no final submission yet) ──
-    if (!existingSub && hasLearner()) {
+    if (!existingSub && hasLearner() && !paperLearner) {
       try {
         const iconListD = {
           0: '', 1: '<i class="fas fa-check-circle text-success"></i>', 2: '<i class="fas fa-times-circle text-danger"></i>'
@@ -1721,9 +1828,13 @@ export const ActivityPage = () => html`
       } catch(e) { console.warn('Draft load error', e); }
     }
 
-    await recordAttendance(existingSub ? 'revisit' : 'started', {
-      existingSubmission: !!existingSub
-    });
+    // A paper learner's attendance is the day their teacher recorded the
+    // sheet (recordActivityForStudent), not the day they opened this page.
+    if (!paperLearner) {
+      await recordAttendance(existingSub ? 'revisit' : 'started', {
+        existingSubmission: !!existingSub
+      });
+    }
 
     
     // A sheet the teacher sent back is the one case where a saved submission
@@ -1737,7 +1848,7 @@ export const ActivityPage = () => html`
       showTeacherNote(existingSub.teacherNotes, needsRedo);
     }
 
-    if (existingSub) {
+    if (existingSub && !paperLearner) {
       // Pre-fill text
       document.getElementById('discussionAnswer').value = existingSub.discussionText || '';
       document.getElementById('discussionAnswer').disabled = isLocked;

@@ -5509,11 +5509,21 @@
           await loadDashboardData();
           showDebug('Dashboard data load complete');
         } else {
-           showDebug('Unauthorized or missing user doc — signing out');
-           alert("Unauthorized. This portal is for School Admins only.");
-           signOut(auth);
-           loginView.classList.remove('d-none');
-           dashboardView.classList.add('d-none');
+           // NEVER sign out here. Firebase keeps one session per browser and
+           // shares it across tabs, so this branch also runs when somebody
+           // signs in elsewhere in the same browser — typically a child typing
+           // their roll number and PIN in the tab next to this one, right after
+           // the admin printed the slips. Calling signOut() from this tab ended
+           // the CHILD's session: their dashboard said "Restoring session" and
+           // then "Authentication Required". Step aside and show the login form;
+           // the admin signing in again is what replaces the session.
+           showDebug('Signed-in account is not a school admin — showing login');
+           currentAdminSession = null;
+           if (loginView) loginView.classList.remove('d-none');
+           if (dashboardView) dashboardView.classList.add('d-none');
+           if (!userDoc.exists() || !data) {
+             alert("Unauthorized. This portal is for School Admins only.");
+           }
         }
       } else {
         showDebug('No authenticated user');

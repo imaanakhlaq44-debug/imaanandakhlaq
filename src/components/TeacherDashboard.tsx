@@ -1173,6 +1173,23 @@ export const TeacherDashboard = () => html`
   .sheet-summary b { color: #1E2D5A; }
   .sheet-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 
+  .paper-roster { display: flex; flex-direction: column; gap: 8px; }
+  .paper-row { display: grid; grid-template-columns: 28px minmax(140px, 1fr) auto auto; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; }
+  .paper-row.is-ticked { border-color: #0F5E55; background: #f0fdf9; }
+  .paper-row input[type=checkbox] { width: 20px; height: 20px; }
+  .paper-row .pr-name { font-weight: 800; color: #1E2D5A; }
+  .paper-row .pr-class { font-size: 0.78rem; color: #64748b; font-weight: 600; }
+  .paper-row .pr-answer { grid-column: 2 / -1; width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 10px; font: inherit; font-size: 0.88rem; display: none; }
+  .paper-row.is-ticked .pr-answer { display: block; }
+  .paper-row .pr-photo { font-size: 0.8rem; font-weight: 700; color: #0F5E55; cursor: pointer; white-space: nowrap; }
+  .paper-row .pr-photo input { display: none; }
+  .paper-row .pr-photo.has-file { color: #16a34a; }
+  .pr-status { font-size: 0.75rem; font-weight: 800; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+  .pr-status.none { background: #f1f5f9; color: #64748b; }
+  .pr-status.recorded { background: #fff4e5; color: #b45309; }
+  .pr-status.approved { background: #dcfce7; color: #15803d; }
+  @media (max-width: 640px) { .paper-row { grid-template-columns: 28px 1fr; } }
+
   /* The printed sheet. Hidden on screen; the only thing that survives
      printing, so a teacher who hits Ctrl+P gets paper a child can write on
      rather than a screenshot of a dashboard. */
@@ -2271,6 +2288,38 @@ export const TeacherDashboard = () => html`
                 <i class="fas fa-file"></i> One blank sheet
               </button>
             </div>
+          </section>
+
+          <!-- The other half of the paper route (PAPER_WORKFLOW_PLAN.md §3-4):
+               tick the sheets that came back, optionally photograph one, and
+               record them in one go through recordActivityForStudent. The
+               chapter, class and date above apply here too. -->
+          <section class="surface-card" style="margin-top:18px;">
+            <div class="section-header">
+              <div class="section-heading">
+                <div>
+                  <h3>Record returned sheets</h3>
+                  <p>Tick each child whose sheet came back. A photo of the sheet is optional. The date above is the day it is recorded for.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="sheet-actions" style="margin-bottom:10px; align-items:center;">
+              <button type="button" class="btn-outline-light" onclick="paperTickAll(true)"><i class="fas fa-check-double"></i> Tick all</button>
+              <button type="button" class="btn-outline-light" onclick="paperTickAll(false)"><i class="fas fa-eraser"></i> Clear</button>
+              <label style="display:flex; align-items:center; gap:8px; font-weight:700; color:#334155;">
+                <input type="checkbox" id="paperApprove" checked> Approve now (50 points each)
+              </label>
+            </div>
+
+            <div id="paperRoster" class="paper-roster"></div>
+
+            <div class="sheet-actions" style="margin-top:12px;">
+              <button type="button" class="btn-solid" id="paperRecordBtn" onclick="recordPaperSheets()">
+                <i class="fas fa-clipboard-check"></i> Record ticked sheets
+              </button>
+            </div>
+            <div class="sheet-summary" id="paperRecordStatus" style="margin-top:10px;"></div>
           </section>
         </section>
 
@@ -3593,6 +3642,8 @@ export const TeacherDashboard = () => html`
         grid: submission.gridState || null,
         parents: submission.parentNotes || [],
         teacherNotes: submission.teacherNotes || '',
+        source: submission.source || '',
+        scanPath: submission.scan_path || '',
         isSubmissionMissing: false,
         canTeacherApprove: true,
         statusLabel: 'Teacher Review Pending',
@@ -3622,6 +3673,8 @@ export const TeacherDashboard = () => html`
           grid: submission ? submission.gridState || null : null,
           parents: submission ? submission.parentNotes || [] : [],
           teacherNotes: submission ? submission.teacherNotes || '' : '',
+          source: submission ? submission.source || '' : '',
+          scanPath: submission ? submission.scan_path || '' : '',
           isSubmissionMissing: !submission,
           canTeacherApprove: !!submission,
           statusLabel: submission ? 'Teacher Review Pending' : 'Submission Missing',
@@ -3771,6 +3824,8 @@ export const TeacherDashboard = () => html`
       return;
     }
 
+    if (typeof window.renderPaperRoster === 'function') window.renderPaperRoster();
+
     const questions = row.chapter.sections.reduce((n, s) => n + (s.questions || []).length, 0);
     summary.innerHTML =
       '<b>' + students.length + '</b> sheet' + (students.length === 1 ? '' : 's') +
@@ -3868,6 +3923,173 @@ export const TeacherDashboard = () => html`
     const row = allChapters().find((r) => r.chapter.id === chapterId);
     if (!row) return alert('Choose a chapter first.');
     printRoot(sheetHtml(row, null, weekOf));
+  };
+
+  // -------------------------------------------------------------------------
+  // Record returned sheets — PAPER_WORKFLOW_PLAN.md §3-4
+  // -------------------------------------------------------------------------
+
+  const callRecordActivity = httpsCallable(functions, 'recordActivityForStudent');
+  let paperSubmissionsById = {};
+  const paperPicked = new Map();   // student uid -> { ticked, file }
+
+  function paperStatusOf(studentUid, chapterId) {
+    const sub = paperSubmissionsById[studentUid + '_' + chapterId];
+    if (!sub) return { cls: 'none', label: 'Not recorded' };
+    if (sub.reviewStatus === 'teacher_approved') return { cls: 'approved', label: 'Approved' + (sub.source === 'paper' ? ' · paper' : '') };
+    if (sub.reviewStatus === 'needs_redo') return { cls: 'none', label: 'Sent back' };
+    return { cls: 'recorded', label: sub.source === 'paper' ? 'Recorded' : 'Submitted online' };
+  }
+
+  window.renderPaperRoster = () => {
+    const host = document.getElementById('paperRoster');
+    if (!host) return;
+    const chapterId = (document.getElementById('sheetChapter') || {}).value || '';
+    const className = (document.getElementById('sheetClass') || {}).value || '';
+    const students = studentsInClass(className);
+    if (!chapterId) { host.innerHTML = '<div class="sheet-summary">Choose a chapter above.</div>'; return; }
+    if (!students.length) { host.innerHTML = '<div class="sheet-summary">No students in that class yet.</div>'; return; }
+
+    host.innerHTML = students.map((s) => {
+      const st = paperStatusOf(s.uid, chapterId);
+      const pick = paperPicked.get(s.uid) || {};
+      const sub = paperSubmissionsById[s.uid + '_' + chapterId];
+      return '<div class="paper-row' + (pick.ticked ? ' is-ticked' : '') + '" data-uid="' + escapeHtml(s.uid) + '">' +
+        '<input type="checkbox" aria-label="Sheet came back" ' + (pick.ticked ? 'checked' : '') + ' onchange="paperTick(this)">' +
+        '<div><div class="pr-name">' + escapeHtml(s.name || 'Student') + '</div>' +
+          '<div class="pr-class">' + escapeHtml(s.class_id ? 'Class ' + s.class_id : '') + (s.roll_no ? ' · Roll ' + escapeHtml(s.roll_no) : '') + '</div></div>' +
+        '<label class="pr-photo' + (pick.file ? ' has-file' : '') + '"><i class="fas fa-camera"></i> ' + (pick.file ? 'Photo added' : 'Add photo') +
+          '<input type="file" accept="image/*" capture="environment" onchange="paperPhoto(this)"></label>' +
+        '<span class="pr-status ' + st.cls + '">' + escapeHtml(st.label) + '</span>' +
+        '<input class="pr-answer" type="text" maxlength="500" placeholder="Their discussion answer (optional)" value="' + escapeHtml((pick.answer != null ? pick.answer : (sub && sub.discussionText) || '')) + '" oninput="paperAnswer(this)">' +
+      '</div>';
+    }).join('');
+  };
+
+  function paperRowUid(el) {
+    const row = el.closest('.paper-row');
+    return row ? row.dataset.uid : '';
+  }
+
+  window.paperTick = (box) => {
+    const uid = paperRowUid(box);
+    const pick = paperPicked.get(uid) || {};
+    pick.ticked = box.checked;
+    paperPicked.set(uid, pick);
+    box.closest('.paper-row').classList.toggle('is-ticked', box.checked);
+  };
+
+  window.paperAnswer = (input) => {
+    const uid = paperRowUid(input);
+    const pick = paperPicked.get(uid) || {};
+    pick.answer = input.value;
+    paperPicked.set(uid, pick);
+  };
+
+  window.paperPhoto = (input) => {
+    const uid = paperRowUid(input);
+    const file = input.files && input.files[0];
+    if (!file) return;
+    if (String(file.type || '').indexOf('image/') !== 0) return alert('Choose a photo of the sheet.');
+    const pick = paperPicked.get(uid) || {};
+    pick.file = file;
+    pick.ticked = true;     // a photo of a sheet means the sheet came back
+    paperPicked.set(uid, pick);
+    window.renderPaperRoster();
+  };
+
+  window.paperTickAll = (on) => {
+    const className = (document.getElementById('sheetClass') || {}).value || '';
+    studentsInClass(className).forEach((s) => {
+      const pick = paperPicked.get(s.uid) || {};
+      pick.ticked = on;
+      paperPicked.set(s.uid, pick);
+    });
+    window.renderPaperRoster();
+  };
+
+  /** Phone photos are 4-12 MB; a sheet reads fine at 1600px JPEG. */
+  function compressSheetPhoto(file) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        canvas.toBlob((blob) => resolve(blob || file), 'image/jpeg', 0.82);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+      img.src = url;
+    });
+  }
+
+  window.recordPaperSheets = async () => {
+    const chapterId = (document.getElementById('sheetChapter') || {}).value || '';
+    const row = allChapters().find((r) => r.chapter.id === chapterId);
+    if (!row) return alert('Choose a chapter first.');
+    const sessionDate = (document.getElementById('sheetDate') || {}).value || new Date().toISOString().slice(0, 10);
+    const approve = !!(document.getElementById('paperApprove') || {}).checked;
+    const className = (document.getElementById('sheetClass') || {}).value || '';
+    const ticked = studentsInClass(className).filter((s) => (paperPicked.get(s.uid) || {}).ticked);
+    if (!ticked.length) return alert('Tick the children whose sheets came back.');
+
+    const btn = document.getElementById('paperRecordBtn');
+    const status = document.getElementById('paperRecordStatus');
+    btn.disabled = true;
+    const say = (msg) => { if (status) status.innerHTML = msg; };
+
+    try {
+      // Photos first, into this teacher's own staging tray (storage.rules
+      // paper_staging); the callable moves each one next to its submission.
+      const rows = [];
+      let n = 0;
+      for (const s of ticked) {
+        const pick = paperPicked.get(s.uid) || {};
+        const entry = { student_uid: s.uid };
+        if (typeof pick.answer === 'string' && pick.answer.trim()) entry.discussion_text = pick.answer.trim();
+        if (pick.file) {
+          n++;
+          say('Uploading sheet photo ' + n + '…');
+          const blob = await compressSheetPhoto(pick.file);
+          const path = 'paper_staging/' + teacherSchoolId + '/' + currentTeacher.uid + '/' + Date.now() + '-' + s.uid + '.jpg';
+          await uploadBytes(ref(storage, path), blob, { contentType: 'image/jpeg' });
+          entry.scan_path = path;
+        }
+        rows.push(entry);
+      }
+
+      let recorded = 0;
+      let points = 0;
+      for (let i = 0; i < rows.length; i += 60) {
+        say('Recording ' + Math.min(i + 60, rows.length) + ' of ' + rows.length + '…');
+        const res = (await callRecordActivity({
+          book_id: row.book_id, chapter_id: chapterId, session_date: sessionDate,
+          approve: approve, students: rows.slice(i, i + 60)
+        })).data || {};
+        (res.recorded || []).forEach((r) => {
+          recorded++;
+          points += r.points_awarded || 0;
+          paperSubmissionsById[r.submission_id] = Object.assign({}, paperSubmissionsById[r.submission_id] || {}, {
+            reviewStatus: r.review_status, source: 'paper', scan_path: r.scan_path
+          });
+        });
+      }
+
+      paperPicked.clear();
+      say('<b>' + recorded + '</b> sheet' + (recorded === 1 ? '' : 's') + ' recorded' +
+        (approve ? ', <b>' + points + '</b> points awarded.' : '. They are waiting in Reviews for approval.'));
+      window.renderPaperRoster();
+      initDashboard();   // reviews, rankings and the register read the new rows
+    } catch (err) {
+      console.error('Recording sheets failed', err);
+      say('<span style="color:#b91c1c;">Could not record the sheets: ' + escapeHtml((err && err.message) || 'unknown error') + '</span>');
+    } finally {
+      btn.disabled = false;
+    }
   };
 
   function formatAttendanceDate(dateKey) {
@@ -4524,6 +4746,9 @@ export const TeacherDashboard = () => html`
     }
 
     pendingReviews = buildPendingReviewQueue(studentMap, subDocs);
+    paperSubmissionsById = {};
+    subDocs.forEach((sub) => { paperSubmissionsById[sub.id] = sub; });
+    if (typeof window.renderPaperRoster === 'function') window.renderPaperRoster();
     console.log('[Teacher Dashboard] Pending reviews for teacher:', pendingReviews.length, pendingReviews.map(function(r){ return r.studentName + ' / ' + r.chapId + ' / ready=' + r.canTeacherApprove; }));
 
     // 3. Fetch today's attendance sessions for this school
@@ -4732,10 +4957,28 @@ export const TeacherDashboard = () => html`
       document.getElementById('rmDiscussion').innerText = rev.answer;
       
       let gridHtml = 'No grid data captured.';
-      if(rev.grid && rev.chapId) {
+      if (rev.source === 'paper') {
+        // A paper sheet has no grid on purpose (PAPER_WORKFLOW_PLAN.md §3):
+        // the photograph IS the record, when there is one.
+        gridHtml = rev.scanPath
+          ? '<div class="text-muted small mb-2"><i class="fas fa-file-pen"></i> Recorded from paper.</div><div id="rmPaperScan">Loading the sheet photo…</div>'
+          : '<div class="text-muted"><i class="fas fa-file-pen"></i> Recorded from paper — no photo attached.</div>';
+      } else if(rev.grid && rev.chapId) {
         gridHtml = generateGridHtml(rev.chapId, rev.grid);
       }
       document.getElementById('rmGrid').innerHTML = gridHtml;
+      if (rev.source === 'paper' && rev.scanPath) {
+        getDownloadURL(ref(storage, rev.scanPath)).then((url) => {
+          const host = document.getElementById('rmPaperScan');
+          if (!host) return;
+          host.innerHTML = '<a target="_blank" rel="noopener"><img alt="Activity sheet photo" style="max-width:100%; max-height:420px; border-radius:10px; border:1px solid #e2e8f0;"></a>';
+          host.querySelector('a').href = url;
+          host.querySelector('img').src = url;
+        }).catch(() => {
+          const host = document.getElementById('rmPaperScan');
+          if (host) host.textContent = 'The sheet photo could not be loaded.';
+        });
+      }
 
       let parentHtml = '';
       if(rev.parents && rev.parents.length > 0) {

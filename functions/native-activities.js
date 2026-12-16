@@ -38,6 +38,9 @@ function makeSaveActivity({ db, HttpsError, catalog, now = () => new Date() }) {
         (['student', 'individual'].includes(account.role) && learnerUid === uid)
       );
       if (!owned) throw new HttpsError('permission-denied', 'This learner does not belong to your account.');
+      // A roll-number + PIN learner works on paper; the teacher records the
+      // sheet (recordActivityForStudent). Mirrors firestore.rules isPaperLearner.
+      if (learner && learner.roster_only === true) throw new HttpsError('permission-denied', 'This activity is done on paper. Your teacher records it.');
       const sub = subSnap.data();
       if (sub && (sub.reviewStatus === 'teacher_approved' || sub.teacherApprovedAt)) throw new HttpsError('failed-precondition', 'This activity is already approved.');
       const draft = draftSnap.data();

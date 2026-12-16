@@ -3527,6 +3527,205 @@ exports.listOrgs = onCall({ cors: true }, async (request) => {
   };
 });
 
+// ---------------------------------------------------------------------------
+// Paper workflow (PAPER_WORKFLOW_PLAN.md sections 3 and 6)
+// ---------------------------------------------------------------------------
+
+/** Students per call. One batch per call; the client chunks a bigger class. */
+const MAX_PAPER_PER_CALL = 60;
+/** Points for a chapter, the same as the on-screen path (awardTeacherPoints). */
+const CHAPTER_POINTS = 50;
+
+const PAPER_CATALOG = require('./native-catalog.json');
+
+/** { book_id, chapter_id } -> the chapter, or null when it is not in the catalogue. */
+function paperChapter(bookId, chapterId) {
+  const book = PAPER_CATALOG[bookId];
+  if (!book || !book.chapters) return null;
+  for (const key of Object.keys(book.chapters)) {
+    const ch = book.chapters[key];
+    if (ch && ch.id === chapterId) return { key: key, id: ch.id, title: ch.title || '' };
+  }
+  return null;
+}
+
+/**
+ * A teacher records activity sheets the children filled in on paper.
+ *
+ * The children have no way to submit (firestore.rules isPaperLearner), so
+ * this is the only route a paper learner's work enters the system, and it
+ * runs on the Admin SDK so every row says who typed it: source 'paper',
+ * recorded_by, recorded_at. A rule that let staff create submissions directly
+ * could not tell transcribing a sheet from inventing one.
+ *
+ * Per student it writes activity_submissions/{uid}_{chapter} (the same id the
+ * online flow uses), the attendance row for session_date, and, when approved,
+ * the 50 points. Re-recording is idempotent: game_state.teacher_approved is
+ * checked first, exactly as awardTeacherPoints does, so a teacher who loses
+ * their place in a pile of sheets never awards a chapter twice.
+ *
+ * scan_path is a photograph of the sheet, uploaded to the caller's own
+ * paper_staging prefix and moved to paper/{school}/{submission}/ here. Any
+ * other path is refused: a client-supplied path is otherwise an invitation to
+ * attach any file in the bucket.
+ */
+exports.recordActivityForStudent = onCall({ cors: true }, async (request) => {
+  const caller = await requireStaff(request, ['teacher', 'school_admin', 'super_admin']);
+  const data = request.data || {};
+  const schoolId = resolveSchoolId(caller, data.school_id);
+
+  const bookId = String(data.book_id || '').trim();
+  const chapterId = String(data.chapter_id || '').trim();
+  const chapter = paperChapter(bookId, chapterId);
+  if (!chapter) throw new HttpsError('invalid-argument', 'That chapter is not in the books.');
+
+  const sessionDate = String(data.session_date || '').trim() || nowIso().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(sessionDate)) {
+    throw new HttpsError('invalid-argument', 'session_date must look like 2026-12-17.');
+  }
+  // Recording is approving unless the teacher says otherwise. Asking them to
+  // queue their own transcription for their own review is theatre; the
+  // option is there for a school that wants a second pair of eyes.
+  const approve = data.approve !== false;
+
+  const rows = Array.isArray(data.students) ? data.students : [];
+  if (!rows.length) throw new HttpsError('invalid-argument', 'Tick at least one student.');
+  if (rows.length > MAX_PAPER_PER_CALL) {
+    throw new HttpsError('invalid-argument', 'Record at most ' + MAX_PAPER_PER_CALL + ' sheets per call.');
+  }
+
+  const stagingPrefix = 'paper_staging/' + schoolId + '/' + caller.uid + '/';
+  const now = nowIso();
+  const batch = db.batch();
+  const recorded = [];
+  const skipped = [];
+  const seen = new Set();
+  const moves = [];
+
+  for (const row of rows) {
+    const uid = String((row && row.student_uid) || '').trim();
+    if (!uid || seen.has(uid)) { if (uid) skipped.push({ student_uid: uid, reason: 'duplicate' }); continue; }
+    seen.add(uid);
+
+    const studentRef = db.collection('users').doc(uid);
+    const studentSnap = await studentRef.get();
+    if (!studentSnap.exists || studentSnap.get('role') !== 'student') {
+      skipped.push({ student_uid: uid, reason: 'not_found' });
+      continue;
+    }
+    if (studentSnap.get('school_id') !== schoolId) {
+      // Refused outright rather than skipped: a uid from another school in
+      // this call is either a bug or a probe, and neither should half-commit.
+      throw new HttpsError('permission-denied', 'One of those students belongs to another school.');
+    }
+
+    const subId = uid + '_' + chapterId;
+    const subRef = db.collection('activity_submissions').doc(subId);
+    const existing = await subRef.get();
+    const prior = existing.exists ? existing.data() : null;
+
+    // The photograph, if one came with this sheet.
+    let scanPath = prior && prior.scan_path ? prior.scan_path : null;
+    const stagedPath = String((row && row.scan_path) || '').trim();
+    if (stagedPath) {
+      if (stagedPath.indexOf(stagingPrefix) !== 0 || stagedPath.indexOf('..') !== -1) {
+        throw new HttpsError('permission-denied', 'That photo is not one of yours.');
+      }
+      const name = stagedPath.slice(stagingPrefix.length).replace(/[^A-Za-z0-9._-]/g, '_');
+      scanPath = 'paper/' + schoolId + '/' + subId + '/' + name;
+      moves.push({ from: stagedPath, to: scanPath });
+    }
+
+    const discussion = typeof (row && row.discussion_text) === 'string'
+      ? row.discussion_text.trim().slice(0, 2000)
+      : (prior && prior.discussionText) || '';
+
+    const submission = {
+      student_uid: uid,
+      student_name: studentSnap.get('name') || '',
+      school_id: schoolId,
+      class_id: studentSnap.get('class_id') || '',
+      book_id: bookId,
+      chapter_id: chapterId,
+      chapter_title: chapter.title,
+      discussionText: discussion,
+      // No gridState on purpose: a summary nobody counted is worse than none.
+      source: 'paper',
+      recorded_by: caller.uid,
+      recorded_at: now,
+      session_date: sessionDate,
+      scan_path: scanPath,
+      submittedAt: (prior && prior.submittedAt) || now,
+      updatedAt: now
+    };
+    const alreadyApproved = !!prior && prior.reviewStatus === 'teacher_approved';
+    if (approve || alreadyApproved) {
+      submission.reviewStatus = 'teacher_approved';
+      submission.teacherApprovedAt = (alreadyApproved && prior.teacherApprovedAt) || now;
+      submission.teacherApprovedBy = (alreadyApproved && prior.teacherApprovedBy) || caller.uid;
+    } else {
+      submission.reviewStatus = 'pending_teacher';
+    }
+    batch.set(subRef, submission);
+
+    batch.set(db.collection('activity_attendance').doc(uid + '_' + chapterId + '_paper_' + sessionDate), {
+      student_uid: uid,
+      student_name: studentSnap.get('name') || '',
+      school_id: schoolId,
+      book_id: bookId,
+      chapter_id: chapterId,
+      chapter_title: chapter.title,
+      sessionDate: sessionDate,
+      activityStartedAt: sessionDate + 'T00:00:00.000Z',
+      activityCompletedAt: now,
+      lastUpdatedAt: now,
+      status: 'completed',
+      source: 'paper',
+      recorded_by: caller.uid
+    }, { merge: true });
+
+    // game_state: the same award the logged-in path gives, and never twice.
+    const gs = Object.assign({ points: 0, unlockedCount: 1 }, studentSnap.get('game_state') || {});
+    gs.completed = Array.isArray(gs.completed) ? gs.completed.slice() : [];
+    gs.parent_approved = Array.isArray(gs.parent_approved) ? gs.parent_approved : [];
+    gs.teacher_approved = Array.isArray(gs.teacher_approved) ? gs.teacher_approved.slice() : [];
+    if (typeof gs.points !== 'number') gs.points = 0;
+    let awarded = 0;
+    if (!gs.completed.includes(chapterId)) gs.completed.push(chapterId);
+    if (submission.reviewStatus === 'teacher_approved' && !gs.teacher_approved.includes(chapterId)) {
+      gs.teacher_approved.push(chapterId);
+      gs.points += CHAPTER_POINTS;
+      awarded = CHAPTER_POINTS;
+    }
+    gs.unlockedCount = Math.max(Number(gs.unlockedCount) || 1, 1 + gs.teacher_approved.length);
+    batch.update(studentRef, { game_state: gs });
+
+    recorded.push({
+      student_uid: uid,
+      submission_id: subId,
+      review_status: submission.reviewStatus,
+      points_awarded: awarded,
+      scan_path: scanPath
+    });
+  }
+
+  // Photos move before the batch commits, so a submission never points at a
+  // file that is still sitting in the teacher's tray.
+  if (moves.length) {
+    const bucket = wallBucket();
+    for (const m of moves) {
+      const source = bucket.file(m.from);
+      const [exists] = await source.exists();
+      if (!exists) throw new HttpsError('not-found', 'A sheet photo had not finished uploading. Try again.');
+      await source.move(m.to);
+    }
+  }
+
+  if (recorded.length) await batch.commit();
+
+  return { recorded: recorded, skipped: skipped };
+});
+
 // Native Flutter learner saves, authorized and committed on the server.
 const { makeSaveActivity } = require('./native-activities');
 exports.saveLearnerActivity = onCall({ cors: true }, makeSaveActivity({ db, HttpsError, catalog: require('./native-catalog.json') }));
