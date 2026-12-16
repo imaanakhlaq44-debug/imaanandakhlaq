@@ -72,6 +72,14 @@ service cloud.firestore {
              data.description.size() >= 60;
     }
 
+    // A child who signs in with a roll number and a PIN (createRosterStudents
+    // + studentSignIn). They work on paper; nothing they write becomes a
+    // submission. A caller with no /users doc is not one.
+    function isPaperLearner() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        me().get('roster_only', false) == true;
+    }
+
     // ---------------------------------------------------------------
     // Family accounts
     // ---------------------------------------------------------------
@@ -298,7 +306,11 @@ service cloud.firestore {
       );
 
       // Students submit their own work only — or the family that owns them.
-      allow create: if signedIn() && (
+      // A paper learner (roll number + PIN, roster_only) never does: their
+      // work is the sheet they filled in by hand, and the teacher records it
+      // through recordActivityForStudent on the Admin SDK, which stamps
+      // source 'paper' and recorded_by. PAPER_WORKFLOW_PLAN.md section 3.
+      allow create: if signedIn() && !isPaperLearner() && (
         request.resource.data.student_uid == request.auth.uid ||
         isMyFamily(request.resource.data)
       );
@@ -314,6 +326,8 @@ service cloud.firestore {
         // including the final submit — failed with permission-denied, which
         // surfaced as "There was an error saving your progress."
         signedIn() &&
+        // A paper learner cannot edit what their teacher recorded either.
+        !isPaperLearner() &&
         // Ownership, by either route, and the doc may not change hands
         // mid-update: both the existing and the incoming version have to
         // point at the same caller.

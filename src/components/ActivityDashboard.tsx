@@ -1965,6 +1965,9 @@ export const ActivityDashboard = () => html`
         <li data-section="parent-gate" id="parentGateSidebarBtn" role="button" tabindex="0"><span class="nav-badge parent" style="background: linear-gradient(135deg, #243d6b, #cf296d); color:#fff;"><i class="fas fa-user-shield"></i></span><span>Parent Area</span></li>
         <!-- Family logins only: the way back to the other children. Hidden for
              a legacy student account, which has nowhere to switch to. -->
+        <!-- Schools with a wall turned on: the class's posts are one click
+             away. A plain link, not a section, because the wall is its own page. -->
+        <li id="schoolWallSidebarBtn" role="link" tabindex="0" style="display:none;" onclick="window.location.href='/school-wall'"><span class="nav-badge parent" style="background: linear-gradient(135deg, #ea8300, #cf296d); color:#fff;"><i class="fas fa-school"></i></span><span>School Wall</span></li>
         <li id="familySwitchSidebarBtn" role="button" tabindex="0" style="display:none;" onclick="handleFamilySwitch()"><span class="nav-badge parent" style="background: linear-gradient(135deg, #1f7d59, #7cc47f); color:#fff;"><i class="fas fa-users"></i></span><span>Switch child</span></li>
       </ul>
 
@@ -2299,6 +2302,11 @@ export const ActivityDashboard = () => html`
         <span>Parent Area</span>
       </button>
 
+      <button class="mobile-action-btn" id="schoolWallMobileBtn" type="button" style="display:none;" onclick="window.location.href='/school-wall'">
+        <i class="fas fa-school"></i>
+        <span>Wall</span>
+      </button>
+
       <button class="mobile-action-btn logout" type="button" onclick="window.logoutStudent()">
         <i class="fas fa-sign-out-alt"></i>
         <span>Logout</span>
@@ -2598,6 +2606,16 @@ ${HouseQuizModal()}
 
     if (studentPendingTeacherRow) {
       studentPendingTeacherRow.classList.toggle('d-none', pendingTeacherCount === 0);
+    }
+
+    // There is no parent step and nothing to unlock with points for a paper
+    // learner: the class does the chapter the teacher printed.
+    if (isPaperLearner()) {
+      if (studentPendingParentRow) studentPendingParentRow.classList.add('d-none');
+      studentJourneyStatus.textContent = pendingReviewCount > 0
+        ? 'Your teacher has ' + pendingReviewCount + ' of your sheets to approve.'
+        : 'Do each activity on your paper sheet. Your teacher records it here.';
+      return;
     }
 
     if (totalChapters === 0) {
@@ -2911,6 +2929,17 @@ ${HouseQuizModal()}
   }
 
   /**
+   * A child who signs in with a roll number and a PIN (an organisation's
+   * community school). Same dashboard, different way of working: the
+   * activity is done on a printed sheet and the teacher records it, so there
+   * is nothing to submit here and no parent account behind a Parent Area.
+   * PAPER_WORKFLOW_PLAN.md; firestore.rules isPaperLearner.
+   */
+  function isPaperLearner() {
+    return Boolean(currentStudent && currentStudent.roster_only === true);
+  }
+
+  /**
    * The Parent Area is the pre-family way in: a section inside the child's own
    * dashboard, behind a PIN. Once a family account exists, the parent has a
    * dashboard of their own and the PIN's job is the return trip instead, so
@@ -2921,7 +2950,7 @@ ${HouseQuizModal()}
    * outright would take that away from every school not yet converted.
    */
   function applyParentAreaVisibility() {
-    if (!childBelongsToFamily()) return;
+    if (!childBelongsToFamily() && !isPaperLearner()) return;
     ['parentGateSidebarBtn', 'parentGateMobileBtn'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.style.display = 'none';
@@ -2932,7 +2961,7 @@ ${HouseQuizModal()}
     // Guarded here as well as by hiding the buttons: a stale onclick, a
     // bookmark or anything else that reaches the router directly must not walk
     // into a section this account is no longer meant to have.
-    if (section === 'parent-gate' && childBelongsToFamily()) return;
+    if (section === 'parent-gate' && (childBelongsToFamily() || isPaperLearner())) return;
 
     if (section === 'parent-gate' && !isParentUnlocked) {
       window.handleParentGateClick();
@@ -4200,7 +4229,9 @@ ${HouseQuizModal()}
     chapters.forEach((item) => {
       const order = item.globalOrder;
       const stateId = item.stateId;
-      const isUnlocked = item.bookOrder === 1 || item.cId === 'chapter1' || order <= (gameState.unlockedCount || 1);
+      // A paper learner's class works through whichever chapter the teacher
+      // printed, so nothing is locked behind points they cannot earn online.
+      const isUnlocked = isPaperLearner() || item.bookOrder === 1 || item.cId === 'chapter1' || order <= (gameState.unlockedCount || 1);
       const isCompleted = (gameState.completed || []).includes(stateId);
       const isParentApproved = (gameState.parent_approved || []).includes(stateId);
       const isTeacherApproved = (gameState.teacher_approved || []).includes(stateId);
@@ -4217,7 +4248,18 @@ ${HouseQuizModal()}
           window.location.href = 'activity.html?book=' + item.bId + '&chapter=' + item.cId;
         });
 
-        if (isTeacherApproved) {
+        if (isPaperLearner()) {
+          if (isTeacherApproved) {
+            statusHtml = '<span class="status-pill completed"><i class="fas fa-check-circle"></i> Approved · 50 ⭐</span>';
+            subtitle = 'Your teacher recorded your activity sheet and approved it.';
+          } else if (isCompleted) {
+            statusHtml = '<span class="status-pill teacher"><i class="fas fa-clipboard-check"></i> Teacher has recorded it</span>';
+            subtitle = 'Your teacher has your sheet. Approval comes next.';
+          } else {
+            statusHtml = '<span class="status-pill ready"><i class="fas fa-file-pen"></i> Do it on your sheet</span>';
+            subtitle = 'Read the chapter here, then do the activity on your paper sheet.';
+          }
+        } else if (isTeacherApproved) {
           statusHtml = '<span class="status-pill completed"><i class="fas fa-check-circle"></i> ' + (currentStudent.role === 'individual' ? 'Completed' : 'Approved') + '</span>';
           subtitle = 'This chapter is fully approved and locked into your completed progress.';
         } else if (isParentApproved) {
@@ -4467,13 +4509,23 @@ ${HouseQuizModal()}
 
       applyParentAreaVisibility();
 
-      if (currentStudent.school_id && !currentStudent.school_name) {
+      // Read whenever there is a school, not only when the name is missing:
+      // whether the School Wall link shows depends on it too.
+      if (currentStudent.school_id) {
         try {
           const schoolSnap = await getDoc(doc(db, 'schools', currentStudent.school_id));
           if (schoolSnap.exists()) {
-             currentStudent.school_name = schoolSnap.data().name || currentStudent.school_id;
-             if (!currentStudent.school_logo_url && schoolSnap.data().logo_url) {
-                 currentStudent.school_logo_url = schoolSnap.data().logo_url;
+             const schoolData = schoolSnap.data();
+             if (!currentStudent.school_name) currentStudent.school_name = schoolData.name || currentStudent.school_id;
+             if (!currentStudent.school_logo_url && schoolData.logo_url) {
+                 currentStudent.school_logo_url = schoolData.logo_url;
+             }
+             // Same test the teacher dashboard uses for its wall link.
+             if (schoolData.type === 'weekly' && schoolData.wall_enabled === true) {
+               ['schoolWallSidebarBtn', 'schoolWallMobileBtn'].forEach((id) => {
+                 const el = document.getElementById(id);
+                 if (el) el.style.display = '';
+               });
              }
           }
         } catch (e) {

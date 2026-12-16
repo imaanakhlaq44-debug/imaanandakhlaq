@@ -19,6 +19,16 @@ service firebase.storage {
       return request.auth != null;
     }
 
+    // Staff of this school (or a super admin), from their /users doc.
+    function paperStaff(schoolId) {
+      let path = /databases/(default)/documents/users/$(request.auth.uid);
+      return firestore.exists(path) && (
+        firestore.get(path).data.get('role', '') == 'super_admin' ||
+        (firestore.get(path).data.get('role', '') in ['teacher', 'school_admin'] &&
+         firestore.get(path).data.get('school_id', '') == schoolId)
+      );
+    }
+
     function isImage() {
       return request.resource.contentType.matches('image/.*');
     }
@@ -102,6 +112,31 @@ service firebase.storage {
     // a decision on anyway.
     match /wall/{schoolId}/{postId}/{file} {
       allow read: if signedIn();
+      allow write: if false;
+    }
+
+    // ---------------------------------------------------------------
+    // Paper activity sheets (PAPER_WORKFLOW_PLAN.md section 6)
+    // ---------------------------------------------------------------
+    // A teacher photographs a child's filled-in sheet. It lands in the
+    // teacher's own tray first, exactly like wall_staging, and only
+    // recordActivityForStudent moves it to the published path after checking
+    // that the child is on the teacher's school roster.
+    match /paper_staging/{schoolId}/{uid}/{file} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if signedIn() && request.auth.uid == uid &&
+        isImage() && request.resource.size < 8 * 1024 * 1024;
+    }
+
+    // Moved here by the callable; nothing else writes. The submission id is
+    // {student_uid}_{chapter_id}, so the child whose sheet it is can open it
+    // without a lookup. Staff of the same school read it through the review
+    // modal; that needs their /users doc.
+    match /paper/{schoolId}/{submissionId}/{file} {
+      allow read: if signedIn() && (
+        submissionId.matches(request.auth.uid + '_.+') ||
+        paperStaff(schoolId)
+      );
       allow write: if false;
     }
   }
