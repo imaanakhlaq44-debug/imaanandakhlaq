@@ -1735,9 +1735,12 @@ export const ActivityPage = () => html`
       const endBtn = document.getElementById('endPageStartBtn');
       if (endBtn) endBtn.innerHTML = '<i class="fas fa-file-pen"></i> See My Sheet';
 
+      // The photo loads in the background with a time limit: a slow or
+      // unreachable Storage must never hold up the rest of the page (the
+      // reading buttons are wired up after this function returns).
       if (sub && sub.scan_path) {
-        try {
-          const url = await getDownloadURL(storageRef(storage, sub.scan_path));
+        const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('timed out')), 8000));
+        Promise.race([getDownloadURL(storageRef(storage, sub.scan_path)), timeout]).then((url) => {
           const holder = document.getElementById('paperSheetPhoto');
           if (holder) {
             holder.innerHTML = '<div style="margin-top:14px; font-size:.8rem; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:.05em;">Your sheet</div>' +
@@ -1745,9 +1748,9 @@ export const ActivityPage = () => html`
             holder.querySelector('a').href = url;
             holder.querySelector('img').src = url;
           }
-        } catch (e) {
+        }).catch((e) => {
           console.warn('Could not load the sheet photo', e);
-        }
+        });
       }
     }
 
