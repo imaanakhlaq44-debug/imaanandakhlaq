@@ -57,4 +57,40 @@ describe('Inline module scripts', () => {
     expect(script).toContain('acResolveIdentity')
     expect(script).toContain('acOwnership')
   })
+
+  // The school dashboard read last_login_at and game_state.totalPoints. Nothing
+  // writes either one, so every school saw 0% attendance and 0 XP for good.
+  it('counts attendance and points from fields that are really written', async () => {
+    const source = (await moduleScriptsFor('/admin-dashboard')).join('\n')
+    expect(source).not.toContain('last_login_at')
+
+    const grab = (start: string) => {
+      const from = source.indexOf(start)
+      expect(from, `${start} is missing`).toBeGreaterThan(-1)
+      return source.slice(from, source.indexOf('\n  }', from) + 4)
+    }
+    const studentPoints = new Function(grab('function studentPoints(') + '; return studentPoints')()
+    expect(studentPoints({ game_state: { points: 100 } })).toBe(100)
+    expect(studentPoints({ game_state: { points: 0, totalPoints: 90 } })).toBe(0)
+    expect(studentPoints({ game_state: { totalPoints: 90 } })).toBe(90)
+    expect(studentPoints({})).toBe(0)
+
+    const load = (getDocs: () => Promise<unknown>) =>
+      new Function('getDocs', 'query', 'collection', 'where', 'db', 'console',
+        grab('async function loadLastActivity(') + '; return loadLastActivity')(
+        getDocs, () => ({}), () => ({}), () => ({}), {}, { error() {} })('school-1')
+    const rows = [
+      { student_uid: 'a', activityStartedAt: '2026-01-02T08:00:00.000Z' },
+      { student_uid: 'a', activityStartedAt: '2026-01-05T08:00:00.000Z' },
+      { student_uid: 'a', activityStartedAt: '2026-01-03T08:00:00.000Z' },
+      { student_uid: 'b', sessionDate: '2026-01-04' },
+      { activityStartedAt: '2026-01-05T08:00:00.000Z' }
+    ]
+    expect(await load(async () => rows.map((r) => ({ data: () => r })))).toEqual({
+      a: Date.parse('2026-01-05T08:00:00.000Z'),
+      b: Date.parse('2026-01-04')
+    })
+    // A refused read is "unknown", never "everyone is absent".
+    expect(await load(async () => { throw new Error('denied') })).toBeNull()
+  })
 })
