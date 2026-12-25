@@ -1490,6 +1490,11 @@ export const ActivityDashboard = () => html`
     letter-spacing: -0.2px !important;
   }
 
+  /* The next-lesson card is navy, so the navy heading colour above would
+     leave its title unreadable. */
+  .student-page .role-learner-hero h2 { color: #fff !important; }
+  .student-page .role-learner-hero p { color: #c6d0e2; }
+
   /* Activity catalog cards */
   .student-page .catalog-grid {
     padding: 0 1rem 1rem !important;

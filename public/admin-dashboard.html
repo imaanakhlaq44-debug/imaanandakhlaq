@@ -4262,6 +4262,10 @@
   let currentAdminSession = null;
   let teachersList = [];
   let studentsList = [];
+  // student uid -> time (ms) of the last activity that child opened, from
+  // /activity_attendance. null when it could not be read, which is not the
+  // same as nobody having opened anything.
+  let lastActivityByStudent = {};
   let familiesList = [];
   let invitesList = [];
   let currentSchoolName = '';
@@ -5705,6 +5709,8 @@
         invitesList.push(data);
       });
 
+      lastActivityByStudent = await loadLastActivity(schoolId);
+
       renderUI();
     } catch(err) {
       console.error("Error loading dashboard:", err);
@@ -5743,6 +5749,33 @@
         document.getElementById('schoolAdminLogoImg').style.opacity = '1';
       }
     });
+  }
+
+  // Attendance is an activity session, the same records the teacher's page
+  // reads. Children never sign in themselves on a family login, so there is
+  // no sign-in time to go by.
+  async function loadLastActivity(schoolId) {
+    try {
+      const snap = await getDocs(query(collection(db, "activity_attendance"), where("school_id", "==", schoolId)));
+      const latest = {};
+      snap.forEach((d) => {
+        const session = d.data();
+        const time = new Date(session.activityStartedAt || session.sessionDate || 0).getTime();
+        if (!session.student_uid || !time) return;
+        if (time > (latest[session.student_uid] || 0)) latest[session.student_uid] = time;
+      });
+      return latest;
+    } catch (err) {
+      console.error("Could not load attendance:", err);
+      return null;
+    }
+  }
+
+  // totalPoints is the old name for the field; a few accounts still carry it.
+  function studentPoints(student) {
+    const state = student.game_state || {};
+    if (typeof state.points === 'number') return state.points;
+    return typeof state.totalPoints === 'number' ? state.totalPoints : 0;
   }
 
   function renderUI() {
@@ -5933,7 +5966,7 @@
       const motif = themeColors[index % 3];
       const color = bgColors[index % 3];
       const imgSrc = student.photoURL ? student.photoURL : ('https://ui-avatars.com/api/?name=' + student.name.replace(' ', '+') + '&background=fff&color=' + color.replace('#',''));
-      const points = (student.game_state && student.game_state.totalPoints) ? student.game_state.totalPoints : 0;
+      const points = studentPoints(student);
       const completed = (student.game_state && student.game_state.completed) ? student.game_state.completed.length : 0;
       totalSchoolScore += points;
 
@@ -5980,25 +6013,25 @@
       const motif = themeColors[index % 3];
       const color = bgColors[index % 3];
       const imgSrc = student.photoURL ? student.photoURL : ('https://ui-avatars.com/api/?name=' + student.name.replace(' ', '+') + '&background=fff&color=' + color.replace('#',''));
-      let loginStatus = '<span style="color:#ef4444;"><i class="fas fa-times-circle"></i> No Login Yet</span>';
+      let loginStatus = '<span style="color:#ef4444;"><i class="fas fa-times-circle"></i> ' + (lastActivityByStudent ? 'No activity yet' : 'Unavailable') + '</span>';
       let hoursAgo = 'N/A';
 
-      if (student.last_login_at) {
-        const loginDate = new Date(student.last_login_at);
-        const diffMs = now - loginDate;
-        const diffHrs = Math.floor(diffMs / (1000 * 60 * 60));
+      const lastActivity = lastActivityByStudent ? lastActivityByStudent[student.uid] : 0;
+      if (lastActivity) {
+        const diffMs = now - lastActivity;
+        const diffHrs = Math.max(0, Math.floor(diffMs / (1000 * 60 * 60)));
         const diffDays = Math.floor(diffHrs / 24);
 
         if (diffHrs < 24) {
           presentCount += 1;
-          loginStatus = '<span style="color:#22c55e;"><i class="fas fa-check-circle"></i> Present (Today)</span>';
+          loginStatus = '<span style="color:#22c55e;"><i class="fas fa-check-circle"></i> Present</span>';
           hoursAgo = diffHrs === 0 ? 'Just now' : diffHrs + ' hrs ago';
         } else {
           absentCount += 1;
           loginStatus = '<span style="color:#f59e0b;"><i class="fas fa-exclamation-circle"></i> Absent</span>';
           hoursAgo = diffDays === 1 ? 'Yesterday' : diffDays + ' days ago';
         }
-      } else {
+      } else if (lastActivityByStudent) {
         absentCount += 1;
       }
 
@@ -6015,9 +6048,11 @@
     document.getElementById('attAbsent').textContent = String(absentCount);
 
     const totalAttendance = students.length;
-    document.getElementById('schoolRecentActivity').textContent = totalAttendance
-      ? presentCount + ' of ' + totalAttendance + ' students signed in during the past 24 hours.'
-      : 'Add students to see recent sign-in activity.';
+    document.getElementById('schoolRecentActivity').textContent = !totalAttendance
+      ? 'Add students to see their activity.'
+      : lastActivityByStudent
+        ? presentCount + ' of ' + totalAttendance + ' students opened an activity in the past 24 hours.'
+        : 'Attendance could not be loaded. Refresh the page to try again.';
     const presentPercent = totalAttendance ? Math.round((presentCount / totalAttendance) * 100) : 0;
     const absentPercent = totalAttendance ? Math.round((absentCount / totalAttendance) * 100) : 0;
     const attendanceRing = document.getElementById('attendanceRing');
