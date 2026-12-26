@@ -11,6 +11,10 @@ on:
         description: Deploy Firestore rules with the configured service account
         type: boolean
         default: false
+      deploy_functions:
+        description: Deploy all Cloud Functions with the configured service account
+        type: boolean
+        default: false
 
 # Do deploy ek saath na chalein (warna FTP state file kharab ho sakti hai)
 concurrency:
@@ -20,37 +24,79 @@ concurrency:
 jobs:
   changes:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
+      functions: ${{ steps.detect.outputs.functions }}
       rules: ${{ steps.detect.outputs.rules }}
       app: ${{ steps.detect.outputs.app }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Detect app and rules changes
+      # Compare with the last deploy that succeeded, not with the previous push.
+      # A failed deploy used to be forgotten by the next push, and the site then
+      # went live calling a function that was never deployed.
+      - name: Detect functions, rules and app changes
         id: detect
         env:
-          PREVIOUS: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
           MANUAL_RULES: ${{ inputs.deploy_rules }}
+          MANUAL_FUNCTIONS: ${{ inputs.deploy_functions }}
         run: |
-          request=0
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || ! git cat-file -e "$PREVIOUS^{commit}" 2>/dev/null; then
-            request=1
+          base=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha // empty')
+          if [ -n "$base" ] && ! git cat-file -e "$base^{commit}" 2>/dev/null; then base=""; fi
+          echo "Last successful deploy: ${base:-none, so everything is deployed}"
+          changed() { [ -z "$base" ] || ! git diff --quiet "$base" HEAD -- "$@"; }
+          if [ "$MANUAL_FUNCTIONS" = true ] || changed functions/ firebase.json; then
+            echo "functions=true" | tee -a "$GITHUB_OUTPUT"
           fi
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
-            if [ "$MANUAL_RULES" = true ]; then
-              echo "rules=true" >> "$GITHUB_OUTPUT"
-            fi
-          elif [ "$request" = 1 ] || ! git diff --quiet "$PREVIOUS" HEAD -- firestore.rules; then
-            echo "rules=true" >> "$GITHUB_OUTPUT"
+          if [ "$MANUAL_RULES" = true ] || changed firestore.rules; then
+            echo "rules=true" | tee -a "$GITHUB_OUTPUT"
           fi
-          if [ "$request" = 1 ] || ! git diff --quiet "$PREVIOUS" HEAD -- flutter_app/ .github/workflows/deploy.yml; then
-            echo "app=true" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || changed flutter_app/ .github/workflows/deploy.yml; then
+            echo "app=true" | tee -a "$GITHUB_OUTPUT"
           fi
+
+  # Order matters: functions, then rules, then the pages that rely on both.
+  # If one fails, the site stays as it is.
+  functions:
+    name: Deploy Cloud Functions
+    needs: changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        if: needs.changes.outputs.functions == 'true'
+      - uses: actions/setup-node@v4
+        if: needs.changes.outputs.functions == 'true'
+        with:
+          node-version: 22
+      - name: Install functions dependencies
+        if: needs.changes.outputs.functions == 'true'
+        run: npm ci --prefix functions
+      - name: Test functions
+        if: needs.changes.outputs.functions == 'true'
+        run: npm test --prefix functions
+      - name: Deploy functions in small groups
+        if: needs.changes.outputs.functions == 'true'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "::error::FIREBASE_SERVICE_ACCOUNT is missing"
+            exit 1
+          fi
+          umask 077
+          credentials="$RUNNER_TEMP/firebase-functions.json"
+          trap 'rm -f "$credentials"' EXIT
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$credentials"
+          unset FIREBASE_SERVICE_ACCOUNT
+          GOOGLE_APPLICATION_CREDENTIALS="$credentials" node scripts/deploy-functions.mjs
 
   rules:
     name: Deploy Firestore rules
-    needs: changes
+    needs: [changes, functions]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -72,7 +118,7 @@ jobs:
           credentials="$RUNNER_TEMP/firebase-rules.json"
           trap 'rm -f "$credentials"' EXIT
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$credentials"
-          GOOGLE_APPLICATION_CREDENTIALS="$credentials" npx --yes firebase-tools@14 deploy --only firestore:rules --project imaan-app-1d2da --non-interactive
+          GOOGLE_APPLICATION_CREDENTIALS="$credentials" npx --yes firebase-tools@15.15.0 deploy --only firestore:rules --project imaan-app-1d2da --non-interactive
 
   deploy:
     name: Build and upload to public_html
