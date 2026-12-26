@@ -1,3 +1,4 @@
+const { setGlobalOptions } = require('firebase-functions/v2');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { onDocumentCreated, onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { initializeApp } = require('firebase-admin/app');
@@ -8,6 +9,21 @@ const { randomInt, createHash, randomBytes, scryptSync, timingSafeEqual } = requ
 
 initializeApp();
 const db = getFirestore();
+
+// The project may run 20 vCPU at once in this region, and every warm instance
+// counts. At the default of one full CPU each, 51 functions cannot all be warm
+// together: on 26 Dec 2026 a deploy used up the quota and live functions
+// answered 503. 'gcf_gen1' gives 1/6 CPU at 256 MiB. Such an instance serves
+// one request at a time, so maxInstances is also the number of simultaneous
+// calls a function can take. Must stay above the first function below.
+// cpu-quota.node-test.cjs checks the total.
+setGlobalOptions({ cpu: 'gcf_gen1', maxInstances: 20 });
+
+// PIN hashing (scrypt) is slow on purpose. On 1/6 CPU a full class list of PINs
+// would outlast the 60 second timeout, and a class signing in together would
+// queue. These keep a full CPU and serve many requests per instance.
+const PIN_HASHING = { cpu: 1, concurrency: 80, maxInstances: 3 };
+
 const { createAdminInvite, schoolJoinPath, makeOrganisationPortal } = require('./organisation-portal');
 
 const orgPortal = makeOrganisationPortal({ db, HttpsError, FieldValue, requireStaff });
@@ -3302,7 +3318,7 @@ exports.registerSchoolInOrg = onCall({ cors: true }, async (request) => {
  * nowhere else, because only the hash is stored. Reissuing is resetStudentPin,
  * not a lookup — there is nothing to look up.
  */
-exports.issueStudentPins = onCall({ cors: true }, async (request) => {
+exports.issueStudentPins = onCall({ cors: true, ...PIN_HASHING }, async (request) => {
   const caller = await requireStaff(request, ['teacher', 'school_admin', 'super_admin']);
   const data = request.data || {};
   const schoolId = resolveSchoolId(caller, data.school_id);
@@ -3395,7 +3411,7 @@ exports.resetStudentPin = onCall({ cors: true }, async (request) => {
  * per child, never per school — one child fumbling must not lock a classroom
  * out on activity day.
  */
-exports.studentSignIn = onCall({ cors: true }, async (request) => {
+exports.studentSignIn = onCall({ cors: true, ...PIN_HASHING }, async (request) => {
   const data = request.data || {};
   const token = String(data.school_token || '').trim();
   const rollNo = String(data.roll_no || '').trim();
