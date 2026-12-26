@@ -3,7 +3,10 @@
 // All functions share one source folder, so any change under functions/ makes
 // firebase-tools update every one of them. Doing that in a single deploy ran
 // into the project's Cloud Run quotas on 31 Aug 2026 and left functions unable
-// to start. Small groups stay under them.
+// to start. On 26 Dec 2026 groups of six, at one full CPU per function, did the
+// same: a new instance stays warm for about 15 minutes, so the groups add up.
+// What keeps the total under the quota is the small CPU share set in
+// functions/index.js. Small groups only limit how many start at the same time.
 //
 //   node scripts/deploy-functions.mjs [--dry-run]
 //
@@ -12,7 +15,7 @@ import { spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 
 const PROJECT = 'imaan-app-1d2da'
-const GROUP_SIZE = 6
+const GROUP_SIZE = 3
 const PAUSE_MS = 20_000
 const dryRun = process.argv.includes('--dry-run')
 
