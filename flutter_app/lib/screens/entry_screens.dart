@@ -55,146 +55,18 @@ class SectionChoice extends StatelessWidget {
     child: child,
   );
 
+  // A Builder, so the words are read again each time the language changes.
   @override
-  Widget build(BuildContext context) => LanguageScope(child: _build(context));
+  Widget build(BuildContext context) =>
+      LanguageScope(child: Builder(builder: _build));
 
-  Widget _build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-    value: SystemUiOverlayStyle.light,
-    child: Scaffold(
-      key: const Key('section-choice'),
-      backgroundColor: brandNavy,
-      body: DecoratedBox(
-        // The same evening sky as the story hero on Home.
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: AlignmentDirectional.topStart,
-            end: AlignmentDirectional.bottomEnd,
-            colors: [
-              brandNavy,
-              Color(0xFF3B3485),
-              Color(0xFF7A3E8E),
-              Color(0xFFC4507E),
-            ],
-            stops: [0, .34, .58, .8],
-          ),
-        ),
-        child: LayoutBuilder(
-          builder: (context, constraints) =>
-              constraints.maxWidth >= 700 ? _wide(context) : _phone(context),
-        ),
-      ),
-    ),
-  );
-
-  /// Picture above, choices in a white sheet that sits on the bottom edge.
-  Widget _phone(BuildContext context) {
-    final inset = MediaQuery.paddingOf(context);
-    return CustomScrollView(
-      physics: const ClampingScrollPhysics(),
-      slivers: [
-        SliverFillRemaining(
-          hasScrollBody: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: 250 + inset.top),
-                  child: _hero(inset),
-                ),
-              ),
-              DecoratedBox(
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-                ),
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(20, 26, 20, 22 + inset.bottom),
-                  child: _choices(),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Tablets, computers and phones on their side: picture beside choices.
-  Widget _wide(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Expanded(child: _hero(MediaQuery.paddingOf(context))),
-      Expanded(
-        child: ColoredBox(
-          color: Colors.white,
-          child: SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(32),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 480),
-                  child: _choices(),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ],
-  );
-
-  Widget _hero(EdgeInsets inset) => Stack(
-    children: [
-      Positioned(
-        left: 16,
-        right: 16,
-        top: inset.top + 80,
-        bottom: 0,
-        child: _rise(
-          0,
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: Image.asset(
-                chooseSpaceArt,
-                key: const Key('choose-space-art'),
-                fit: BoxFit.contain,
-                alignment: Alignment.bottomCenter,
-                excludeFromSemantics: true,
-              ),
-            ),
-          ),
-        ),
-      ),
-      PositionedDirectional(
-        top: inset.top + 14,
-        start: 20,
-        end: 20,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Container(
-              width: 56,
-              height: 56,
-              clipBehavior: Clip.antiAlias,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                // The logo artwork's own warm white, so no square edge shows.
-                color: Color(0xFFFEFBF8),
-              ),
-              child: Image.asset(
-                launchLogo,
-                cacheWidth: 240,
-                semanticLabel: 'Imaan Akhlaq Learning Hub',
-              ),
-            ),
-            const LanguageToggle(onDark: true),
-          ],
-        ),
-      ),
-    ],
+  Widget _build(BuildContext context) => BrandHeroPage(
+    key: const Key('section-choice'),
+    minHeroHeight: 250,
+    artInsets: const EdgeInsets.fromLTRB(16, 80, 16, 0),
+    leading: const HeroLogo(),
+    trailing: const LanguageToggle(onDark: true),
+    child: _choices(),
   );
 
   Widget _choices() => Column(
@@ -234,7 +106,7 @@ class SectionChoice extends StatelessWidget {
             'کہانیاں، حدیث اور سرگرمیاں گھر پر، '
                 'اپنی رفتار سے۔',
           ),
-          color: const Color(0xFFC62C6B),
+          color: brandPinkDeep,
           onTap: () => onChoose(AppSection.individual),
         ),
       ),
@@ -255,6 +127,167 @@ class SectionChoice extends StatelessWidget {
         ),
       ),
     ],
+  );
+}
+
+/// The front pages' shared look: the children reading under the evening sky
+/// of the Home story hero, with [child] in a white sheet below. On tablets,
+/// computers and phones on their side the picture sits beside [child].
+class BrandHeroPage extends StatelessWidget {
+  const BrandHeroPage({
+    super.key,
+    required this.minHeroHeight,
+    required this.artInsets,
+    required this.leading,
+    required this.trailing,
+    required this.child,
+  });
+
+  /// Height the picture keeps on a phone when [child] needs the room.
+  final double minHeroHeight;
+
+  /// Space around the picture, so it clears [leading] and [trailing].
+  final EdgeInsets artInsets;
+  final Widget leading, trailing, child;
+
+  @override
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+    value: SystemUiOverlayStyle.light,
+    child: Scaffold(
+      backgroundColor: brandNavy,
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: AlignmentDirectional.topStart,
+            end: AlignmentDirectional.bottomEnd,
+            colors: [
+              brandNavy,
+              Color(0xFF3B3485),
+              Color(0xFF7A3E8E),
+              Color(0xFFC4507E),
+            ],
+            stops: [0, .34, .58, .8],
+          ),
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) =>
+              constraints.maxWidth >= 700 ? _wide(context) : _phone(context),
+        ),
+      ),
+    ),
+  );
+
+  Widget _phone(BuildContext context) {
+    final inset = MediaQuery.paddingOf(context);
+    return CustomScrollView(
+      physics: const ClampingScrollPhysics(),
+      slivers: [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: minHeroHeight + inset.top,
+                  ),
+                  child: _hero(inset),
+                ),
+              ),
+              Material(
+                color: Colors.white,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(28),
+                ),
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(20, 26, 20, 22 + inset.bottom),
+                  child: child,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _wide(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Expanded(child: _hero(MediaQuery.paddingOf(context))),
+      Expanded(
+        child: Material(
+          color: Colors.white,
+          child: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(32),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: child,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
+
+  Widget _hero(EdgeInsets inset) => Stack(
+    children: [
+      Positioned(
+        left: artInsets.left,
+        right: artInsets.right,
+        top: inset.top + artInsets.top,
+        bottom: artInsets.bottom,
+        child: SectionChoice._rise(
+          0,
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Image.asset(
+                chooseSpaceArt,
+                fit: BoxFit.contain,
+                alignment: Alignment.bottomCenter,
+                excludeFromSemantics: true,
+              ),
+            ),
+          ),
+        ),
+      ),
+      PositionedDirectional(
+        top: inset.top + 14,
+        start: 20,
+        end: 20,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [leading, trailing],
+        ),
+      ),
+    ],
+  );
+}
+
+class HeroLogo extends StatelessWidget {
+  const HeroLogo({super.key});
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 56,
+    height: 56,
+    clipBehavior: Clip.antiAlias,
+    decoration: const BoxDecoration(
+      shape: BoxShape.circle,
+      // The logo artwork's own warm white, so no square edge shows.
+      color: Color(0xFFFEFBF8),
+    ),
+    child: Image.asset(
+      launchLogo,
+      cacheWidth: 240,
+      semanticLabel: 'Imaan Akhlaq Learning Hub',
+    ),
   );
 }
 
@@ -337,6 +370,9 @@ class BrandLogoRing extends StatelessWidget {
     ),
   );
 }
+
+/// White text on this pink stays readable at small sizes.
+const brandPinkDeep = Color(0xFFC62C6B);
 
 /// A solid, brand-coloured door into one section of the app.
 class _ChoiceCard extends StatelessWidget {

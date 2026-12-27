@@ -17,7 +17,7 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> precacheChoiceImages(WidgetTester tester) =>
+Future<void> precacheFrontImages(WidgetTester tester) =>
     tester.runAsync(() async {
       final context = tester.element(find.byType(MaterialApp));
       await precacheImage(
@@ -54,7 +54,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('choose-individual')), findsOneWidget);
     expect(find.byKey(const Key('choose-school')), findsOneWidget);
-    await precacheChoiceImages(tester);
+    await precacheFrontImages(tester);
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(MaterialApp),
@@ -121,15 +121,7 @@ void main() {
     expect(find.text('Email or school username'), findsOneWidget);
     expect(find.byKey(const Key('school-teacher-login')), findsNothing);
     expect(find.byKey(const Key('school-family-login')), findsNothing);
-    await tester.runAsync(
-      () => precacheImage(
-        const ResizeImage(
-          AssetImage('assets/images/launch-logo.png'),
-          width: 240,
-        ),
-        tester.element(find.byType(MaterialApp)),
-      ),
-    );
+    await precacheFrontImages(tester);
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(MaterialApp),
@@ -280,6 +272,23 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets('turning the phone keeps what was typed in sign in', (
+    tester,
+  ) async {
+    viewport(tester);
+    final repo = FakeRepository();
+    addTearDown(repo.dispose);
+    await tester.pumpWidget(ImaanApp(repository: repo));
+    await enterSection(tester, school: true);
+    await tester.enterText(find.byKey(const Key('login')), 'TCH-TYPED');
+    tester.view.physicalSize = const Size(844, 390);
+    await tester.pumpAndSettle();
+    expect(find.text('TCH-TYPED'), findsOneWidget);
+    for (final key in ['login-student-pin', 'login-create-account']) {
+      await tester.ensureVisible(find.byKey(Key(key)));
+    }
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('small phone login remains usable with keyboard and large text', (
     tester,
   ) async {
