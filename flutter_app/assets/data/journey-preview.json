@@ -29484,11 +29484,11 @@
     "lib/data/journey_lessons.dart": "9ffd33498f0582d1927830663f957cdd9d063786663a1c96f22c8e02244bea55",
     "lib/data/journey_urdu.dart": "4f094237c35750485817566f3fcc7739756db7ad1c4363302d6997878d7b950f",
     "lib/data/learning_journey.dart": "f8c7f04a458004df453dabbbb871df3f868c987eb0c7c08f986d878c141bc3f9",
-    "lib/l10n/language.dart": "888e5cddc25edb389b9a8edd57bfae5dc7686a93eb0db94e2ff6e3f97c678dba",
+    "lib/l10n/language.dart": "95c41edecd7167a23a0b214ed365bae5dde215184be8fdc62a215d13c53d2bf6",
     "lib/screens/journey_practice_view.dart": "d0b7cd33f31e0c02fad28ae7981000f8e48e4b24c5291432d6e15af52de61427",
     "lib/screens/journey_map_view.dart": "6a6d818c3a5d0fea73389b69919c879c6c951a2a195acd01c52e817e22985f3e",
     "lib/screens/journey_screen.dart": "df63398bafc6062777737b2fd37625ec3cdc77eab68d25f89d8014ba22d58701",
-    "lib/screens/journey_preferences_sheet.dart": "fd4e387c4a4a0b64e62d61b3f751596c27c12de1443939561d23880cb0e4cd4b"
+    "lib/screens/journey_preferences_sheet.dart": "594c9d0404ac121cf0194a84d562101e1673cca57229c60fca556d2c228e0186"
   },
-  "releaseHash": "5fbcd3405790e95e0b70b10b9bc963d77f442845cbd131c091eb9b7476a06ac4"
+  "releaseHash": "9762aa3670ea0301c71a0965774a745eb6f4e65c4081f435b6e890f3217a4af2"
 }
