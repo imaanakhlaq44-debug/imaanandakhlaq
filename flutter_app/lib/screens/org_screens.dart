@@ -6,7 +6,7 @@ import '../app_theme.dart';
 import '../data/app_repository.dart';
 import '../org_domain.dart';
 import 'admin_dashboard.dart' show adminError, plural;
-import 'entry_screens.dart' show BrandBackdrop, BrandLogoRing, brandCream;
+import 'entry_screens.dart' show BrandFormPage, brandCream;
 import 'ui_kit.dart';
 
 /// Copies [text] and says so.
@@ -18,7 +18,7 @@ Future<void> copyText(BuildContext context, String text, String what) async {
 Future<void> shareMessage(String text) =>
     SharePlus.instance.share(ShareParams(text: text));
 
-/// The plain page used by the sign-in side screens below.
+/// The page used by the sign-in side screens below.
 class _FormPage extends StatelessWidget {
   const _FormPage({
     required this.title,
@@ -37,46 +37,14 @@ class _FormPage extends StatelessWidget {
     onPopInvokedWithResult: (didPop, _) {
       if (!didPop && !busy) onBack();
     },
-    child: Scaffold(
-      backgroundColor: brandCream,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        leading: BackButton(color: brandNavy, onPressed: busy ? null : onBack),
-      ),
-      body: BrandBackdrop(
-        child: SafeArea(
-          top: false,
-          child: ConstrainedBody(
-            maxWidth: 480,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
-              children: [
-                const Center(child: BrandLogoRing(size: 84)),
-                const SizedBox(height: 14),
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: displayStyle(26),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  subtitle,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: mutedInk, height: 1.4),
-                ),
-                const SizedBox(height: 20),
-                Container(
-                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-                  decoration: cardDecoration(),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: children,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+    child: BrandFormPage(
+      title: title,
+      subtitle: subtitle,
+      onBack: onBack,
+      busy: busy,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
       ),
     ),
   );

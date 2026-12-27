@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../app_theme.dart';
 import '../data/app_repository.dart';
 import '../data/registration.dart';
 import 'auth_screen.dart' show AppleButton, GoogleButton, OrDivider;
+import 'entry_screens.dart' show BrandFormPage;
+import 'ui_kit.dart' show formField, mutedInk;
 
 class SignupScreen extends StatefulWidget {
   const SignupScreen({
@@ -122,215 +123,209 @@ class _SignupScreenState extends State<SignupScreen> {
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_busy,
-    child: Scaffold(
-      appBar: AppBar(
-        leading: BackButton(onPressed: _busy ? null : widget.onBack),
-        title: Text(
-          _kind == RegistrationKind.school
-              ? 'School registration'
-              : 'Individual registration',
-        ),
-      ),
-      body: SafeArea(
-        child: ConstrainedBody(
-          maxWidth: 520,
-          child: _verified != null
-              ? MessageView(
-                  title: 'Your account is ready',
-                  message: _verified!
-                      ? 'We sent a verification link to your email. Check your inbox, then sign in to start your journey.'
-                      : 'Your account was created, but the verification email could not be sent. You can sign in with your email and password.',
-                  action: FilledButton(
-                    onPressed: widget.onSignIn,
-                    child: const Text('Go to sign in'),
+    child: _verified != null
+        ? BrandFormPage(
+            title: 'Your account is ready',
+            subtitle: _verified!
+                ? 'We sent a verification link to your email. Check your inbox, then sign in to start your journey.'
+                : 'Your account was created, but the verification email could not be sent. You can sign in with your email and password.',
+            onBack: widget.onBack,
+            child: FilledButton(
+              onPressed: widget.onSignIn,
+              child: const Text('Go to sign in'),
+            ),
+          )
+        : BrandFormPage(
+            title: _kind == RegistrationKind.school
+                ? 'Register your school'
+                : 'Start your 3-day trial',
+            subtitle: _kind == RegistrationKind.school
+                ? 'Create your administrator account. Your school manages teacher, family and student records.'
+                : 'Stories, reflection and daily practice at your own pace.',
+            onBack: widget.onBack,
+            busy: _busy,
+            child: Form(
+              key: _form,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_kind == RegistrationKind.individual) ...[
+                    if (appleSignInAvailable) ...[
+                      AppleButton(onPressed: _busy ? null : _apple),
+                      const SizedBox(height: 12),
+                    ],
+                    GoogleButton(onPressed: _busy ? null : _google),
+                    const OrDivider(),
+                  ],
+                  if (_kind == RegistrationKind.school) ...[
+                    _field(
+                      _school,
+                      'School name',
+                      'signup-school',
+                      Icons.school_outlined,
+                    ),
+                    const SizedBox(height: 16),
+                    _field(
+                      _location,
+                      'School location (optional)',
+                      'signup-location',
+                      Icons.place_outlined,
+                      required: false,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  _field(
+                    _name,
+                    _kind == RegistrationKind.school
+                        ? 'Administrator name'
+                        : 'Your name',
+                    'signup-name',
+                    Icons.person_outline_rounded,
                   ),
-                )
-              : Form(
-                  key: _form,
-                  child: ListView(
-                    padding: const EdgeInsets.all(22),
-                    children: [
-                      Text(
-                        _kind == RegistrationKind.school
-                            ? 'Register your school'
-                            : 'Start your 3-day trial',
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        _kind == RegistrationKind.school
-                            ? 'Create your administrator account. Your school manages teacher, family and student records.'
-                            : 'Stories, reflection and daily practice at your own pace. ',
-                      ),
-                      const SizedBox(height: 20),
-                      if (_kind == RegistrationKind.individual) ...[
-                        if (appleSignInAvailable) ...[
-                          AppleButton(onPressed: _busy ? null : _apple),
-                          const SizedBox(height: 12),
-                        ],
-                        GoogleButton(onPressed: _busy ? null : _google),
-                        const OrDivider(),
-                      ],
-                      if (_kind == RegistrationKind.school) ...[
-                        _field(_school, 'School name', 'signup-school'),
-                        const SizedBox(height: 16),
-                        _field(
-                          _location,
-                          'School location (optional)',
-                          'signup-location',
-                          required: false,
-                        ),
-                        const SizedBox(height: 16),
-                      ],
-                      _field(
-                        _name,
-                        _kind == RegistrationKind.school
-                            ? 'Administrator name'
-                            : 'Your name',
-                        'signup-name',
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        key: const Key('signup-email'),
-                        controller: _email,
-                        enabled: !_busy,
-                        keyboardType: TextInputType.emailAddress,
-                        autofillHints: const [AutofillHints.email],
-                        autocorrect: false,
-                        decoration: const InputDecoration(labelText: 'Email'),
-                        validator: (v) =>
-                            RegExp(
-                              r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
-                            ).hasMatch(v?.trim() ?? '')
-                            ? null
-                            : 'Enter a valid email.',
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        key: const Key('signup-phone'),
-                        controller: _phone,
-                        enabled: !_busy,
-                        keyboardType: TextInputType.phone,
-                        decoration: const InputDecoration(
-                          labelText: 'Contact number',
-                        ),
-                        validator: (v) =>
-                            RegExp(
-                              r'^\+?[\d\s\-()]{7,20}$',
-                            ).hasMatch(v?.trim() ?? '')
-                            ? null
-                            : 'Enter a valid contact number.',
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        key: const Key('signup-password'),
-                        controller: _password,
-                        enabled: !_busy,
-                        obscureText: _hidePassword,
-                        autofillHints: const [AutofillHints.newPassword],
-                        decoration: InputDecoration(
-                          labelText: 'Password',
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    key: const Key('signup-email'),
+                    controller: _email,
+                    enabled: !_busy,
+                    keyboardType: TextInputType.emailAddress,
+                    autofillHints: const [AutofillHints.email],
+                    autocorrect: false,
+                    decoration: formField(
+                      'Email',
+                      icon: Icons.mail_outline_rounded,
+                    ),
+                    validator: (v) =>
+                        RegExp(
+                          r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+                        ).hasMatch(v?.trim() ?? '')
+                        ? null
+                        : 'Enter a valid email.',
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    key: const Key('signup-phone'),
+                    controller: _phone,
+                    enabled: !_busy,
+                    keyboardType: TextInputType.phone,
+                    decoration: formField(
+                      'Contact number',
+                      icon: Icons.phone_outlined,
+                    ),
+                    validator: (v) =>
+                        RegExp(
+                          r'^\+?[\d\s\-()]{7,20}$',
+                        ).hasMatch(v?.trim() ?? '')
+                        ? null
+                        : 'Enter a valid contact number.',
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    key: const Key('signup-password'),
+                    controller: _password,
+                    enabled: !_busy,
+                    obscureText: _hidePassword,
+                    autofillHints: const [AutofillHints.newPassword],
+                    decoration:
+                        formField(
+                          'Password',
+                          icon: Icons.lock_outline_rounded,
+                        ).copyWith(
                           helperText: 'At least 8 characters',
                           suffixIcon: _eye(),
                         ),
-                        validator: (v) => (v?.length ?? 0) >= 8
-                            ? null
-                            : 'Use at least 8 characters.',
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        key: const Key('signup-confirm'),
-                        controller: _confirm,
-                        enabled: !_busy,
-                        obscureText: _hidePassword,
-                        decoration: InputDecoration(
-                          labelText: 'Confirm password',
-                          suffixIcon: _eye(),
-                        ),
-                        validator: (v) => v == _password.text
-                            ? null
-                            : 'Passwords do not match.',
-                      ),
-                      const SizedBox(height: 18),
-                      CheckboxListTile(
-                        key: const Key('signup-consent'),
-                        contentPadding: EdgeInsets.zero,
-                        value: _accepted,
-                        onChanged: _busy
-                            ? null
-                            : (v) => setState(() => _accepted = v ?? false),
-                        title: const Text(
-                          'I agree to the terms and privacy policy.',
-                        ),
-                      ),
-                      Wrap(
-                        spacing: 12,
-                        children: [
-                          TextButton(
-                            onPressed: () => _legal(
-                              'Terms of use',
-                              'https://www.imaanakhlaq.org/terms',
-                            ),
-                            child: const Text('Read terms'),
-                          ),
-                          TextButton(
-                            onPressed: () => _legal(
-                              'Privacy policy',
-                              'https://www.imaanakhlaq.org/privacy',
-                            ),
-                            child: const Text('Privacy policy'),
-                          ),
-                        ],
-                      ),
-                      if (_error != null)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              _error!,
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
-                              ),
-                            ),
-                          ),
-                        ),
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        key: const Key('signup-submit'),
-                        onPressed: _busy ? null : _submit,
-                        child: _busy
-                            ? const SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : Text(
-                                _kind == RegistrationKind.school
-                                    ? 'Create school account'
-                                    : 'Start 3-day trial',
-                              ),
-                      ),
-                      const SizedBox(height: 12),
+                    validator: (v) => (v?.length ?? 0) >= 8
+                        ? null
+                        : 'Use at least 8 characters.',
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    key: const Key('signup-confirm'),
+                    controller: _confirm,
+                    enabled: !_busy,
+                    obscureText: _hidePassword,
+                    decoration: formField(
+                      'Confirm password',
+                      icon: Icons.lock_outline_rounded,
+                    ).copyWith(suffixIcon: _eye()),
+                    validator: (v) =>
+                        v == _password.text ? null : 'Passwords do not match.',
+                  ),
+                  const SizedBox(height: 18),
+                  CheckboxListTile(
+                    key: const Key('signup-consent'),
+                    contentPadding: EdgeInsets.zero,
+                    value: _accepted,
+                    onChanged: _busy
+                        ? null
+                        : (v) => setState(() => _accepted = v ?? false),
+                    title: const Text(
+                      'I agree to the terms and privacy policy.',
+                    ),
+                  ),
+                  Wrap(
+                    spacing: 12,
+                    children: [
                       TextButton(
-                        onPressed: _busy ? null : widget.onSignIn,
-                        child: const Text('Already have an account? Sign in'),
+                        onPressed: () => _legal(
+                          'Terms of use',
+                          'https://www.imaanakhlaq.org/terms',
+                        ),
+                        child: const Text('Read terms'),
                       ),
-                      const SizedBox(height: 16),
-                      Text(
-                        _kind == RegistrationKind.school
-                            ? 'Teachers and families do not register here. The school provides their TCH- or PAR- account.'
-                            : 'Individual accounts are for home learning. Already have a school username? Use Sign in.',
-                        style: TextStyle(height: 1.6),
+                      TextButton(
+                        onPressed: () => _legal(
+                          'Privacy policy',
+                          'https://www.imaanakhlaq.org/privacy',
+                        ),
+                        child: const Text('Privacy policy'),
                       ),
                     ],
                   ),
-                ),
-        ),
-      ),
-    ),
+                  if (_error != null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          _error!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    key: const Key('signup-submit'),
+                    onPressed: _busy ? null : _submit,
+                    child: _busy
+                        ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(
+                            _kind == RegistrationKind.school
+                                ? 'Create school account'
+                                : 'Start 3-day trial',
+                          ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextButton(
+                    onPressed: _busy ? null : widget.onSignIn,
+                    child: const Text('Already have an account? Sign in'),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    _kind == RegistrationKind.school
+                        ? 'Teachers and families do not register here. The school provides their TCH- or PAR- account.'
+                        : 'Individual accounts are for home learning. Already have a school username? Use Sign in.',
+                    style: const TextStyle(color: mutedInk, height: 1.5),
+                  ),
+                ],
+              ),
+            ),
+          ),
   );
   Widget _eye() => IconButton(
     tooltip: _hidePassword ? 'Show password' : 'Hide password',
@@ -342,14 +337,15 @@ class _SignupScreenState extends State<SignupScreen> {
   Widget _field(
     TextEditingController controller,
     String label,
-    String key, {
+    String key,
+    IconData icon, {
     bool required = true,
   }) => TextFormField(
     key: Key(key),
     controller: controller,
     enabled: !_busy,
     textCapitalization: TextCapitalization.words,
-    decoration: InputDecoration(labelText: label),
+    decoration: formField(label, icon: icon),
     validator: (v) =>
         required && (v?.trim().length ?? 0) < 2 ? 'Enter $label.' : null,
   );

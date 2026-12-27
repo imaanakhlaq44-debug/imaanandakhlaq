@@ -271,6 +271,76 @@ class BrandHeroPage extends StatelessWidget {
   );
 }
 
+/// A signed-out form (sign in, register, join) in the [BrandHeroPage] look.
+class BrandFormPage extends StatelessWidget {
+  const BrandFormPage({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.onBack,
+    required this.child,
+    this.busy = false,
+  });
+  final String title, subtitle;
+
+  /// Null hides the back button.
+  final VoidCallback? onBack;
+  final bool busy;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return BrandHeroPage(
+      minHeroHeight: 196,
+      artInsets: const EdgeInsets.fromLTRB(80, 18, 80, 0),
+      leading: onBack == null
+          ? const SizedBox.shrink()
+          : Material(
+              color: Colors.white,
+              shape: const CircleBorder(),
+              child: BackButton(
+                color: brandNavy,
+                onPressed: busy ? null : onBack,
+              ),
+            ),
+      trailing: const HeroLogo(),
+      child: Theme(
+        data: theme.copyWith(
+          filledButtonTheme: FilledButtonThemeData(
+            style: theme.filledButtonTheme.style?.copyWith(
+              backgroundColor: FilledButton.styleFrom(
+                backgroundColor: brandPinkDeep,
+              ).backgroundColor,
+            ),
+          ),
+          inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+            prefixIconColor: brandPink.withValues(alpha: .85),
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title, style: displayStyle(30, height: 1.15)),
+            const SizedBox(height: 4),
+            Text(
+              subtitle,
+              style: const TextStyle(
+                fontSize: 15,
+                height: 1.4,
+                color: Color(0xFF5E6A85),
+              ),
+            ),
+            const SizedBox(height: 18),
+            child,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class HeroLogo extends StatelessWidget {
   const HeroLogo({super.key});
   @override

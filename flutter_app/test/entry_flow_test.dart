@@ -105,7 +105,7 @@ void main() {
     await enterSection(tester);
     await tap(tester, find.byKey(const Key('open-menu')));
     await tap(tester, find.byKey(const Key('home-create-account')));
-    expect(find.text('Individual registration'), findsOneWidget);
+    expect(find.text('Start your 3-day trial'), findsOneWidget);
     expect(find.byKey(const Key('signup-school')), findsNothing);
     expect(find.byKey(const Key('signup-kind')), findsNothing);
   });
@@ -128,7 +128,7 @@ void main() {
       matchesGoldenFile('goldens/unified-login.png'),
     );
     await tap(tester, find.byKey(const Key('login-create-account')));
-    expect(find.text('School registration'), findsOneWidget);
+    expect(find.byKey(const Key('signup-school')), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('login')), findsOneWidget);
@@ -288,6 +288,33 @@ void main() {
       await tester.ensureVisible(find.byKey(Key(key)));
     }
     expect(tester.takeException(), isNull);
+  });
+  testWidgets('school side pages fit small, large-text and turned phones', (
+    tester,
+  ) async {
+    for (final (size, scale) in [
+      (const Size(320, 640), 1.6),
+      (const Size(844, 390), 1.0),
+    ]) {
+      viewport(tester, scale: scale);
+      tester.view.physicalSize = size;
+      final repo = FakeRepository();
+      addTearDown(repo.dispose);
+      await tester.pumpWidget(ImaanApp(key: UniqueKey(), repository: repo));
+      await tester.pumpAndSettle();
+      await tap(tester, find.byKey(const Key('choose-school')));
+      for (final (link, button) in [
+        ('login-student-pin', 'pin-submit'),
+        ('login-join-org', 'join-submit'),
+        ('login-create-account', 'signup-submit'),
+      ]) {
+        await tap(tester, find.byKey(Key(link)));
+        await tap(tester, find.byKey(Key(button)));
+        expect(tester.takeException(), isNull, reason: '$button at $size');
+        await tap(tester, find.byType(BackButton));
+        expect(find.byKey(const Key('login')), findsOneWidget);
+      }
+    }
   });
   testWidgets('small phone login remains usable with keyboard and large text', (
     tester,

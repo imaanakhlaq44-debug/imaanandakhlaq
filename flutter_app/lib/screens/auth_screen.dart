@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import '../app_theme.dart';
 import '../data/app_repository.dart';
 import '../domain.dart';
-import 'entry_screens.dart' show BrandHeroPage, HeroLogo, brandPinkDeep;
-import 'ui_kit.dart' show displayStyle;
+import 'entry_screens.dart' show BrandFormPage, brandPinkDeep;
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({
@@ -156,20 +155,11 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => BrandHeroPage(
-    minHeroHeight: 196,
-    artInsets: const EdgeInsets.fromLTRB(80, 18, 80, 0),
-    leading: widget.onBack == null
-        ? const SizedBox.shrink()
-        : Material(
-            color: Colors.white,
-            shape: const CircleBorder(),
-            child: BackButton(
-              color: brandNavy,
-              onPressed: _busy ? null : widget.onBack,
-            ),
-          ),
-    trailing: const HeroLogo(),
+  Widget build(BuildContext context) => BrandFormPage(
+    title: 'Sign in',
+    subtitle: 'Welcome back! Your learning, all in one place.',
+    onBack: widget.onBack,
+    busy: _busy,
     child: AutofillGroup(
       child: Form(
         key: _form,
@@ -177,13 +167,6 @@ class _AuthScreenState extends State<AuthScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Sign in', style: displayStyle(30, height: 1.15)),
-            const SizedBox(height: 4),
-            const Text(
-              'Welcome back! Your learning, all in one place.',
-              style: TextStyle(fontSize: 15, height: 1.4, color: _muted),
-            ),
-            const SizedBox(height: 18),
             TextFormField(
               key: const Key('login'),
               controller: _login,
