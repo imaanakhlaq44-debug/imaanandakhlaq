@@ -1,3 +1,5 @@
+import '../rewards/rewards.dart' show RewardStorage;
+
 /// The good deeds behind "Today's small action" on the home screen.
 ///
 /// Each one must be safe for a young child alone, cost nothing, and fit any
@@ -117,3 +119,29 @@ int _dayNumber(DateTime now) => DateTime.utc(
 /// day, and none repeated until the whole list has been shown.
 ({String en, String ur}) smallActionFor(DateTime now) =>
     smallActions[_dayNumber(now) % smallActions.length];
+
+/// Remembers on this phone the last day [scope]'s learner ticked the deed.
+/// Only that one date is kept, so an old tick ends by itself at midnight.
+class SmallActionTick {
+  SmallActionTick(this.scope, this.storage);
+  final String scope;
+  final RewardStorage storage;
+
+  String get _key => 'imaan.small_action.v1.${Uri.encodeComponent(scope)}';
+
+  Future<bool> doneOn(DateTime day) async {
+    try {
+      return await storage.read(_key) == '${_dayNumber(day)}';
+    } catch (_) {
+      return false; // Storage unavailable: show the deed as not done.
+    }
+  }
+
+  Future<void> save(DateTime day, bool done) async {
+    try {
+      await storage.write(_key, done ? '${_dayNumber(day)}' : '');
+    } catch (_) {
+      // Storage unavailable: the tick lasts for this visit only.
+    }
+  }
+}

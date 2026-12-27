@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:imaan_akhlaq/data/small_actions.dart';
+import 'package:imaan_akhlaq/rewards/rewards.dart';
 import 'package:imaan_akhlaq/screens/learning_experience.dart';
 
 void main() {
@@ -35,7 +36,13 @@ void main() {
     var now = DateTime(2026, 12, 27, 21);
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(body: SmallActionCard(clock: () => now)),
+        home: Scaffold(
+          body: SmallActionCard(
+            scope: 'a',
+            storage: MemoryRewardStorage(),
+            clock: () => now,
+          ),
+        ),
       ),
     );
     expect(find.text(smallActionFor(now).en), findsOneWidget);
@@ -55,5 +62,49 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('MashaAllah!'), findsNothing);
     expect(find.text(smallActionFor(now).en), findsOneWidget);
+  });
+
+  testWidgets('the tick survives a restart, for that learner and day only', (
+    tester,
+  ) async {
+    final storage = MemoryRewardStorage();
+    // A new key builds the card from scratch, as opening the app again does.
+    Future<void> open(String scope, DateTime now) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SmallActionCard(
+              key: UniqueKey(),
+              scope: scope,
+              storage: storage,
+              clock: () => now,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    final done = find.text('MashaAllah!');
+    final tick = find.byKey(const Key('small-action-done'));
+
+    await open('ali', DateTime(2026, 12, 27, 9));
+    expect(done, findsNothing);
+    await tester.tap(tick);
+    await tester.pumpAndSettle();
+
+    await open('ali', DateTime(2026, 12, 27, 22));
+    expect(done, findsOneWidget);
+    await open('sara', DateTime(2026, 12, 27, 22));
+    expect(done, findsNothing);
+    await open('ali', DateTime(2026, 12, 28, 0, 5));
+    expect(done, findsNothing);
+
+    // Taking the tick back is remembered too.
+    await open('ali', DateTime(2026, 12, 27, 22));
+    await tester.tap(tick);
+    await tester.pumpAndSettle();
+    await open('ali', DateTime(2026, 12, 27, 23));
+    expect(done, findsNothing);
   });
 }
