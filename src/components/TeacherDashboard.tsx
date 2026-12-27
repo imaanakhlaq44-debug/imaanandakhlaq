@@ -3015,6 +3015,18 @@ export const TeacherDashboard = () => html`
     }[char]));
   }
 
+  /**
+   * A value as an argument inside an inline onclick="f(...)".
+   *
+   * escapeHtml alone is not enough there: the browser turns &#39; back into a
+   * quote before it runs the attribute, so a quote in the value would still
+   * end the string. JSON.stringify quotes it for JavaScript first, then
+   * escapeHtml makes the result safe for the attribute.
+   */
+  function jsArg(value) {
+    return escapeHtml(JSON.stringify(String(value == null ? '' : value)));
+  }
+
   // ── Club: the mentor's habit verification queue ─────────────────────────
   //
   // Everything a student ticked and nobody has ruled on yet, for this school
@@ -5018,12 +5030,12 @@ export const TeacherDashboard = () => html`
 
       if (rev.canTeacherApprove) {
         document.getElementById('rmActionBtn').innerHTML = 
-          '<button class="btn btn-outline-danger px-4 rounded-pill fw-bold mb-2 me-2" onclick="rejectTeacherPoints(\\'' + rev.studentUid + '\\', \\'' + rev.chapId + '\\', \\'' + rev.subId + '\\')"><i class="fas fa-undo"></i> Reject (Needs Changes)</button>' +
-          '<button class="btn btn-success px-4 rounded-pill fw-bold mb-2 shadow-sm" onclick="awardTeacherPoints(\\'' + rev.studentUid + '\\', \\'' + rev.chapId + '\\', \\'' + rev.subId + '\\')"><i class="fas fa-star text-warning"></i> Mark Excellent & Award 50 points</button>';
+          '<button class="btn btn-outline-danger px-4 rounded-pill fw-bold mb-2 me-2" onclick="rejectTeacherPoints(' + jsArg(rev.studentUid) + ', ' + jsArg(rev.chapId) + ', ' + jsArg(rev.subId) + ')"><i class="fas fa-undo"></i> Reject (Needs Changes)</button>' +
+          '<button class="btn btn-success px-4 rounded-pill fw-bold mb-2 shadow-sm" onclick="awardTeacherPoints(' + jsArg(rev.studentUid) + ', ' + jsArg(rev.chapId) + ', ' + jsArg(rev.subId) + ')"><i class="fas fa-star text-warning"></i> Mark Excellent & Award 50 points</button>';
       } else {
         document.getElementById('rmActionBtn').innerHTML =
           '<div class="alert ' + (rev.isSubmissionMissing ? 'alert-danger' : 'alert-info') + ' text-start mb-0">' +
-            (rev.blockedReason || 'The saved activity sheet for this chapter could not be found.') +
+            escapeHtml(rev.blockedReason || 'The saved activity sheet for this chapter could not be found.') +
           '</div>';
       }
 

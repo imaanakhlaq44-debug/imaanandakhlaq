@@ -4554,7 +4554,7 @@
     if (!select) return;
 
     const nextMarkup = ['<option value="all">All Classes</option>']
-      .concat(classOptions.map((className) => '<option value="' + className + '">' + className + '</option>'))
+      .concat(classOptions.map((className) => '<option value="' + escapeHtml(className) + '">' + escapeHtml(className) + '</option>'))
       .join('');
 
     if (select.innerHTML !== nextMarkup) select.innerHTML = nextMarkup;
@@ -5011,7 +5011,7 @@
     let html = '';
     if (mappedFields.length) {
       html += '<div style="margin-bottom:10px; font-size:0.85rem; color:#475569;"><b>Columns detected:</b> ' +
-        mappedFields.map((field) => FIELD_LABELS[field] + ' &larr; "' + mapping[field] + '"').join(' &nbsp;•&nbsp; ') + '</div>';
+        mappedFields.map((field) => FIELD_LABELS[field] + ' &larr; "' + escapeHtml(mapping[field]) + '"').join(' &nbsp;•&nbsp; ') + '</div>';
     }
     if (skipped) {
       html += '<div style="margin-bottom:10px; font-size:0.85rem; color:#b45309;"><i class="fas fa-info-circle"></i> ' + skipped + ' row(s) skipped — no name in them.</div>';
@@ -5026,7 +5026,7 @@
       markup += '</tr>';
       records.slice(0, 5).forEach((record) => {
         markup += '<tr>';
-        columns.forEach((field) => { markup += '<td style="padding:6px 8px; border-top:1px solid #f1f5f9;">' + (record[field] || '') + '</td>'; });
+        columns.forEach((field) => { markup += '<td style="padding:6px 8px; border-top:1px solid #f1f5f9;">' + escapeHtml(record[field]) + '</td>'; });
         markup += '</tr>';
       });
       return markup + '</table></div>';
@@ -5211,7 +5211,7 @@
     const colour = state === 'granted' ? '#16a34a' : state === 'denied' ? '#dc2626' : '#94a3b8';
     return '<button class="action-btn" style="font-weight:800; font-size:0.78rem; color:' + colour + ';" ' +
       'title="Click to change what the parent agreed to" ' +
-      'onclick="cycleMediaConsent(\'' + student.uid + '\')">' + label + '</button>';
+      'onclick="cycleMediaConsent(' + jsArg(student.uid) + ')">' + label + '</button>';
   }
 
   /**
@@ -5838,35 +5838,35 @@
       const motif = themeColors[index % 3];
       const color = bgColors[index % 3];
       const code = teacher.invitation_code || 'Accepted';
-      const imgSrc = teacher.photoURL ? teacher.photoURL : ('https://ui-avatars.com/api/?name=' + teacher.name.replace(' ', '+') + '&background=fff&color=' + color.replace('#',''));
+      const imgSrc = avatarSrc(teacher, color);
       tchHtml += '<div class="pill-row ' + motif + '">' +
-        '<div class="col-check"><input type="checkbox" class="teacher-select-cb" data-id="' + teacher.uid + '" data-type="teacher" onchange="updateTeacherBulkDeleteButton()" style="cursor:pointer; width:16px; height:16px;"></div>' +
-        '<div class="col-1 d-flex align-items-center gap-3"><img src="' + imgSrc + '" style="border-radius:50%; width:40px; height:40px; object-fit:cover;">' + teacher.name + '</div>' +
-        '<div class="col-3"><span style="background:rgba(255,255,255,0.7); padding:5px 12px; border-radius:20px; font-weight:800;">' + (teacher.class_id || teacher.assigned_class || 'All Classes') + '</span></div>' +
-        '<div class="col-2"><code style="background:rgba(255,255,255,0.7); padding:4px 8px; border-radius:8px; font-size:0.8rem;">' + code + '</code></div>' +
+        '<div class="col-check"><input type="checkbox" class="teacher-select-cb" data-id="' + escapeHtml(teacher.uid) + '" data-type="teacher" onchange="updateTeacherBulkDeleteButton()" style="cursor:pointer; width:16px; height:16px;"></div>' +
+        '<div class="col-1 d-flex align-items-center gap-3"><img src="' + imgSrc + '" style="border-radius:50%; width:40px; height:40px; object-fit:cover;">' + escapeHtml(teacher.name) + '</div>' +
+        '<div class="col-3"><span style="background:rgba(255,255,255,0.7); padding:5px 12px; border-radius:20px; font-weight:800;">' + escapeHtml(teacher.class_id || teacher.assigned_class || 'All Classes') + '</span></div>' +
+        '<div class="col-2"><code style="background:rgba(255,255,255,0.7); padding:4px 8px; border-radius:8px; font-size:0.8rem;">' + escapeHtml(code) + '</code></div>' +
         '<div class="col-2"><span style="color:#22c55e;font-weight:800;"><i class="fas fa-check-circle"></i> Active</span></div>' +
-        '<div class="col-actions"><button class="action-btn" onclick="editTeacher(\'' + teacher.uid + '\')"><i class="fas fa-edit"></i></button>' +
+        '<div class="col-actions"><button class="action-btn" onclick="editTeacher(' + jsArg(teacher.uid) + ')"><i class="fas fa-edit"></i></button>' +
         // Only a school-provisioned teacher has a username, and only they can
         // be reset from here. A teacher who registered with an old TCH- invite
         // owns a real email address and uses "Forgot password" instead — the
         // callable refuses them, so the button is not offered.
-        (teacher.username ? '<button class="action-btn ms-2" title="Reset password" onclick="resetTeacherPwd(\'' + teacher.uid + '\')"><i class="fas fa-key"></i></button>' : '') +
-        '<button class="action-btn text-danger ms-2" onclick="deleteTeacher(\'' + teacher.uid + '\')"><i class="fas fa-trash"></i></button></div></div>';
+        (teacher.username ? '<button class="action-btn ms-2" title="Reset password" onclick="resetTeacherPwd(' + jsArg(teacher.uid) + ')"><i class="fas fa-key"></i></button>' : '') +
+        '<button class="action-btn text-danger ms-2" onclick="deleteTeacher(' + jsArg(teacher.uid) + ')"><i class="fas fa-trash"></i></button></div></div>';
     });
 
     pendingTeacherInvites.forEach((invite) => {
-      const pendingImage = invite.photoURL ? '<img src="' + invite.photoURL + '" style="border-radius:50%; width:40px; height:40px; object-fit:cover;">' : '<div style="width:40px;height:40px;border-radius:50%;background:#e2e8f0;display:flex;align-items:center;justify-content:center;color:#94a3b8;"><i class="fas fa-user-clock"></i></div>';
+      const pendingImage = invite.photoURL ? '<img src="' + avatarSrc(invite) + '" style="border-radius:50%; width:40px; height:40px; object-fit:cover;">' : '<div style="width:40px;height:40px;border-radius:50%;background:#e2e8f0;display:flex;align-items:center;justify-content:center;color:#94a3b8;"><i class="fas fa-user-clock"></i></div>';
       // A pending row had no actions at all, so a teacher invite typed wrong
       // or imported twice could never be taken off the list. It is only an
       // invites/{code} document — no login exists behind it yet — so it goes
       // the same way a pending student invite does.
       tchHtml += '<div class="pill-row row-peach" style="opacity:0.6;">' +
-        '<div class="col-check"><input type="checkbox" class="teacher-select-cb" data-id="' + invite.code + '" data-type="invite" onchange="updateTeacherBulkDeleteButton()" style="cursor:pointer; width:16px; height:16px;"></div>' +
-        '<div class="col-1 d-flex align-items-center gap-3">' + pendingImage + invite.name + '</div>' +
-        '<div class="col-3"><span style="background:rgba(255,255,255,0.7); padding:5px 12px; border-radius:20px; font-weight:800;">' + (invite.class_id || 'Unassigned') + '</span></div>' +
-        '<div class="col-2"><code style="background:rgba(255,255,255,0.7); padding:4px 8px; border-radius:8px; font-size:0.8rem;">' + invite.code + '</code></div>' +
+        '<div class="col-check"><input type="checkbox" class="teacher-select-cb" data-id="' + escapeHtml(invite.code) + '" data-type="invite" onchange="updateTeacherBulkDeleteButton()" style="cursor:pointer; width:16px; height:16px;"></div>' +
+        '<div class="col-1 d-flex align-items-center gap-3">' + pendingImage + escapeHtml(invite.name) + '</div>' +
+        '<div class="col-3"><span style="background:rgba(255,255,255,0.7); padding:5px 12px; border-radius:20px; font-weight:800;">' + escapeHtml(invite.class_id || 'Unassigned') + '</span></div>' +
+        '<div class="col-2"><code style="background:rgba(255,255,255,0.7); padding:4px 8px; border-radius:8px; font-size:0.8rem;">' + escapeHtml(invite.code) + '</code></div>' +
         '<div class="col-2"><span style="color:#f59e0b;font-weight:800;"><i class="fas fa-clock"></i> Pending</span></div>' +
-        '<div class="col-actions"><button class="action-btn text-danger" title="Remove this pending invite" onclick="deleteInvite(\'' + invite.code + '\', \'teacher\')"><i class="fas fa-trash"></i></button></div></div>';
+        '<div class="col-actions"><button class="action-btn text-danger" title="Remove this pending invite" onclick="deleteInvite(' + jsArg(invite.code) + ', \'teacher\')"><i class="fas fa-trash"></i></button></div></div>';
     });
     document.getElementById('teacherTableBody').innerHTML = tchHtml || '<div style="text-align:center; padding:2rem; color:#94a3b8; font-weight:700;">No teachers added yet.</div>';
 
@@ -5890,7 +5890,7 @@
       const motif = themeColors[(index + 1) % 3];
       const color = bgColors[(index + 1) % 3];
       const stuCode = student.invitation_code || 'Accepted';
-      const imgSrc = student.photoURL ? student.photoURL : ('https://ui-avatars.com/api/?name=' + student.name.replace(' ', '+') + '&background=fff&color=' + color.replace('#',''));
+      const imgSrc = avatarSrc(student, color);
 
       // The Parent Code column is gone: parents no longer hold their own
       // account, so every student enrolled from now on would have shown an
@@ -5912,12 +5912,12 @@
       }
 
       stuDirHtml += '<div class="pill-row ' + motif + '">' +
-        '<div class="col-check"><input type="checkbox" class="student-select-cb" data-id="' + student.uid + '" data-type="student" onchange="updateBulkDeleteButton()" style="cursor:pointer; width:16px; height:16px;"></div>' +
-        '<div class="col-1 d-flex align-items-center gap-3"><img src="' + imgSrc + '" style="border-radius:50%; width:40px; height:40px; object-fit:cover;">' + student.name + '</div>' +
-        '<div class="col-2"><span style="background:rgba(255,255,255,0.7); padding:5px 12px; border-radius:20px; font-weight:800;">' + (student.class_id || 'Not assigned') + '</span>' + houseBadge(student.house) + '</div>' +
+        '<div class="col-check"><input type="checkbox" class="student-select-cb" data-id="' + escapeHtml(student.uid) + '" data-type="student" onchange="updateBulkDeleteButton()" style="cursor:pointer; width:16px; height:16px;"></div>' +
+        '<div class="col-1 d-flex align-items-center gap-3"><img src="' + imgSrc + '" style="border-radius:50%; width:40px; height:40px; object-fit:cover;">' + escapeHtml(student.name) + '</div>' +
+        '<div class="col-2"><span style="background:rgba(255,255,255,0.7); padding:5px 12px; border-radius:20px; font-weight:800;">' + escapeHtml(student.class_id || 'Not assigned') + '</span>' + houseBadge(student.house) + '</div>' +
         '<div class="col-2">' + stuCell + '</div>' +
         '<div class="col-2">' + (isCommunitySchool() ? consentCell(student) : '<span style="color:#22c55e;"><i class="fas fa-check-circle"></i> Active</span>') + '</div>' +
-        '<div class="col-actions"><button class="action-btn" onclick="editStudent(\'' + student.uid + '\')"><i class="fas fa-edit"></i></button>' +
+        '<div class="col-actions"><button class="action-btn" onclick="editStudent(' + jsArg(student.uid) + ')"><i class="fas fa-edit"></i></button>' +
         // Community schools only: a full-time school's parents reach the child
         // through the family login, and have no wall to be given a link to.
         (isCommunitySchool()
@@ -5925,22 +5925,22 @@
               (student.parent_link_issued_at
                 ? 'A link was already given to this parent — issuing a new one stops the old one working'
                 : 'Give this parent a link to their child\'s wall') +
-              '" onclick="issueParentLink(\'' + student.uid + '\')">' +
+              '" onclick="issueParentLink(' + jsArg(student.uid) + ')">' +
               '<i class="fas fa-link"' + (student.parent_link_issued_at ? ' style="color:#16a34a;"' : '') + '></i></button>'
           : '') +
-        '<button class="action-btn text-danger ms-2" onclick="deleteStudent(\'' + student.uid + '\')"><i class="fas fa-trash"></i></button></div></div>';
+        '<button class="action-btn text-danger ms-2" onclick="deleteStudent(' + jsArg(student.uid) + ')"><i class="fas fa-trash"></i></button></div></div>';
     });
 
     pendingStudentInvites.forEach((invite) => {
-      const pendingImage = invite.photoURL ? '<img src="' + invite.photoURL + '" style="border-radius:50%; width:40px; height:40px; object-fit:cover;">' : '<div style="width:40px;height:40px;border-radius:50%;background:#e2e8f0;display:flex;align-items:center;justify-content:center;color:#94a3b8;"><i class="fas fa-user-clock"></i></div>';
+      const pendingImage = invite.photoURL ? '<img src="' + avatarSrc(invite) + '" style="border-radius:50%; width:40px; height:40px; object-fit:cover;">' : '<div style="width:40px;height:40px;border-radius:50%;background:#e2e8f0;display:flex;align-items:center;justify-content:center;color:#94a3b8;"><i class="fas fa-user-clock"></i></div>';
 
       stuDirHtml += '<div class="pill-row row-yellow" style="opacity:0.6;">' +
-        '<div class="col-check"><input type="checkbox" class="student-select-cb" data-id="' + invite.code + '" data-type="invite" onchange="updateBulkDeleteButton()" style="cursor:pointer; width:16px; height:16px;"></div>' +
-        '<div class="col-1 d-flex align-items-center gap-3">' + pendingImage + invite.name + '</div>' +
-        '<div class="col-2"><span style="background:rgba(255,255,255,0.7); padding:5px 12px; border-radius:20px; font-weight:800;">' + (invite.class_id || 'Not assigned') + '</span></div>' +
-        '<div class="col-2"><code class="copyable-code" onclick="copyCodeInteractive(this, \'' + invite.code + '\')" title="Click to copy">' + invite.code + ' <i class="far fa-copy text-muted"></i></code></div>' +
+        '<div class="col-check"><input type="checkbox" class="student-select-cb" data-id="' + escapeHtml(invite.code) + '" data-type="invite" onchange="updateBulkDeleteButton()" style="cursor:pointer; width:16px; height:16px;"></div>' +
+        '<div class="col-1 d-flex align-items-center gap-3">' + pendingImage + escapeHtml(invite.name) + '</div>' +
+        '<div class="col-2"><span style="background:rgba(255,255,255,0.7); padding:5px 12px; border-radius:20px; font-weight:800;">' + escapeHtml(invite.class_id || 'Not assigned') + '</span></div>' +
+        '<div class="col-2"><code class="copyable-code" onclick="copyCodeInteractive(this, ' + jsArg(invite.code) + ')" title="Click to copy">' + escapeHtml(invite.code) + ' <i class="far fa-copy text-muted"></i></code></div>' +
         '<div class="col-2"><span style="color:#f59e0b; font-weight:800;"><i class="fas fa-clock"></i> Pending</span></div>' +
-        '<div class="col-actions"><button class="action-btn text-danger" onclick="deleteInvite(\'' + invite.code + '\', \'student\')"><i class="fas fa-trash"></i></button></div></div>';
+        '<div class="col-actions"><button class="action-btn text-danger" onclick="deleteInvite(' + jsArg(invite.code) + ', \'student\')"><i class="fas fa-trash"></i></button></div></div>';
     });
     document.getElementById('studentDirectoryBody').innerHTML = stuDirHtml || '<div style="text-align:center; padding:2rem; color:#94a3b8; font-weight:700;">No students enrolled yet.</div>';
 
@@ -5965,7 +5965,7 @@
     students.forEach((student, index) => {
       const motif = themeColors[index % 3];
       const color = bgColors[index % 3];
-      const imgSrc = student.photoURL ? student.photoURL : ('https://ui-avatars.com/api/?name=' + student.name.replace(' ', '+') + '&background=fff&color=' + color.replace('#',''));
+      const imgSrc = avatarSrc(student, color);
       const points = studentPoints(student);
       const completed = (student.game_state && student.game_state.completed) ? student.game_state.completed.length : 0;
       totalSchoolScore += points;
@@ -5975,8 +5975,8 @@
       else if (points > 100) statusRank = 'Silver <i class="fas fa-medal" style="color:#94a3b8;"></i>';
 
       analyticsHtml += '<div class="pill-row ' + motif + '">' +
-        '<div class="col-1 d-flex align-items-center gap-3"><img src="' + imgSrc + '" style="border-radius:50%; width:40px; height:40px; object-fit:cover;">' + student.name + '</div>' +
-        '<div class="col-3"><span style="background:rgba(255,255,255,0.7); padding:5px 12px; border-radius:20px; font-weight:800;">' + (student.class_id || 'Not assigned') + '</span></div>' +
+        '<div class="col-1 d-flex align-items-center gap-3"><img src="' + imgSrc + '" style="border-radius:50%; width:40px; height:40px; object-fit:cover;">' + escapeHtml(student.name) + '</div>' +
+        '<div class="col-3"><span style="background:rgba(255,255,255,0.7); padding:5px 12px; border-radius:20px; font-weight:800;">' + escapeHtml(student.class_id || 'Not assigned') + '</span></div>' +
         '<div class="col-2"><span class="ds-chip"><i class="fas fa-book-open"></i> ' + completed + '</span></div>' +
         '<div class="col-2"><span class="ds-chip is-info">' + points + ' XP</span></div>' +
         '<div class="col-2"><span style="font-weight:800;">' + statusRank + '</span></div>' +
@@ -6012,7 +6012,7 @@
     students.forEach((student, index) => {
       const motif = themeColors[index % 3];
       const color = bgColors[index % 3];
-      const imgSrc = student.photoURL ? student.photoURL : ('https://ui-avatars.com/api/?name=' + student.name.replace(' ', '+') + '&background=fff&color=' + color.replace('#',''));
+      const imgSrc = avatarSrc(student, color);
       let loginStatus = '<span style="color:#ef4444;"><i class="fas fa-times-circle"></i> ' + (lastActivityByStudent ? 'No activity yet' : 'Unavailable') + '</span>';
       let hoursAgo = 'N/A';
 
@@ -6036,8 +6036,8 @@
       }
 
       attHtml += '<div class="pill-row ' + motif + '">' +
-        '<div class="col-1 d-flex align-items-center gap-3"><img src="' + imgSrc + '" style="border-radius:50%; width:40px; height:40px; object-fit:cover;">' + student.name + '</div>' +
-        '<div class="col-3"><span style="background:rgba(255,255,255,0.7); padding:5px 12px; border-radius:20px; font-weight:800;">' + (student.class_id || 'Not assigned') + '</span></div>' +
+        '<div class="col-1 d-flex align-items-center gap-3"><img src="' + imgSrc + '" style="border-radius:50%; width:40px; height:40px; object-fit:cover;">' + escapeHtml(student.name) + '</div>' +
+        '<div class="col-3"><span style="background:rgba(255,255,255,0.7); padding:5px 12px; border-radius:20px; font-weight:800;">' + escapeHtml(student.class_id || 'Not assigned') + '</span></div>' +
         '<div class="col-2">' + loginStatus + '</div>' +
         '<div class="col-2"><span style="color:#64748b; font-weight:800; font-size:0.9rem;">' + hoursAgo + '</span></div>' +
         '<div class="col-actions"></div></div>';
@@ -6298,6 +6298,30 @@
     return String(value == null ? '' : value).replace(/[&<>"']/g, (ch) => HTML_ESCAPES[ch]);
   }
 
+  /**
+   * A value as an argument inside an inline onclick="f(...)".
+   *
+   * escapeHtml alone is not enough there: the browser turns &#39; back into a
+   * quote before it runs the attribute, so a quote in the value would still
+   * end the string. JSON.stringify quotes it for JavaScript first, then
+   * escapeHtml makes the result safe for the attribute.
+   */
+  function jsArg(value) {
+    return escapeHtml(JSON.stringify(String(value == null ? '' : value)));
+  }
+
+  /**
+   * The src of a person's avatar. Everyone writes their own name and photoURL,
+   * and this page runs as the school admin, so neither may reach the markup
+   * raw. Anything that is not a web or data image falls back to initials.
+   */
+  function avatarSrc(person, color) {
+    const url = String(person.photoURL || '');
+    if (/^(https?:\/\/|data:image\/)/i.test(url)) return escapeHtml(url);
+    return escapeHtml('https://ui-avatars.com/api/?name=' + encodeURIComponent(person.name || 'User') +
+      '&background=fff&color=' + String(color || '').replace('#', ''));
+  }
+
   function childrenOf(familyUid) {
     return studentsList.filter((student) => student.family_uid === familyUid);
   }
@@ -6418,23 +6442,23 @@
       const username = family.username || '';
 
       html += '<div class="pill-row ' + motifs[index % 3] + '">' +
-        '<div class="col-check"><input type="checkbox" class="family-select-cb" data-id="' + family.uid + '" onchange="updateFamilyBulkDeleteButton()" style="cursor:pointer; width:16px; height:16px;"></div>' +
+        '<div class="col-check"><input type="checkbox" class="family-select-cb" data-id="' + escapeHtml(family.uid) + '" onchange="updateFamilyBulkDeleteButton()" style="cursor:pointer; width:16px; height:16px;"></div>' +
         '<div class="col-1 d-flex align-items-center gap-3">' +
           '<div style="width:40px; height:40px; border-radius:50%; background:rgba(255,255,255,0.7); display:flex; align-items:center; justify-content:center; color:#1f7d59;"><i class="fas fa-users"></i></div>' +
           escapeHtml(family.name || 'Family') +
         '</div>' +
         '<div class="col-2">' + (username
-          ? '<code class="copyable-code" onclick="copyCodeInteractive(this, \'' + username + '\')" title="Click to copy">' + username + ' <i class="far fa-copy text-muted"></i></code>'
+          ? '<code class="copyable-code" onclick="copyCodeInteractive(this, ' + jsArg(username) + ')" title="Click to copy">' + escapeHtml(username) + ' <i class="far fa-copy text-muted"></i></code>'
           : '<span style="color:#94a3b8;">&mdash;</span>') + '</div>' +
         '<div class="col-2">' + (kids.length
           ? '<span style="font-weight:800;">' + kids.length + '</span> <span style="color:#475569; font-size:0.82rem;">' + names + '</span>'
           : '<span style="color:#94a3b8; font-weight:700;">None yet</span>') + '</div>' +
         '<div class="col-2">' + escapeHtml(family.phone || '—') + '</div>' +
         '<div class="col-actions">' +
-          '<button class="action-btn" title="Add student" onclick="openAddChild(\'' + family.uid + '\')"><i class="fas fa-user-plus"></i></button>' +
-          '<button class="action-btn ms-2" title="View children" onclick="openFamilyChildren(\'' + family.uid + '\')"><i class="fas fa-eye"></i></button>' +
-          '<button class="action-btn ms-2" title="Reset password" onclick="resetFamilyPwd(\'' + family.uid + '\')"><i class="fas fa-key"></i></button>' +
-          '<button class="action-btn text-danger ms-2" title="Delete this family login" onclick="deleteFamily(\'' + family.uid + '\')"><i class="fas fa-trash"></i></button>' +
+          '<button class="action-btn" title="Add student" onclick="openAddChild(' + jsArg(family.uid) + ')"><i class="fas fa-user-plus"></i></button>' +
+          '<button class="action-btn ms-2" title="View children" onclick="openFamilyChildren(' + jsArg(family.uid) + ')"><i class="fas fa-eye"></i></button>' +
+          '<button class="action-btn ms-2" title="Reset password" onclick="resetFamilyPwd(' + jsArg(family.uid) + ')"><i class="fas fa-key"></i></button>' +
+          '<button class="action-btn text-danger ms-2" title="Delete this family login" onclick="deleteFamily(' + jsArg(family.uid) + ')"><i class="fas fa-trash"></i></button>' +
         '</div>' +
       '</div>';
     });
@@ -6459,7 +6483,7 @@
     document.getElementById('handoverBody').innerHTML = rows.map((row) =>
       '<div style="display:flex; justify-content:space-between; align-items:center; gap:12px; background:rgba(255,255,255,0.7); border:1px solid rgba(15,23,42,0.08); border-radius:14px; padding:12px 14px; margin-bottom:10px;">' +
         '<span style="font-size:0.75rem; font-weight:800; letter-spacing:0.06em; text-transform:uppercase; color:#64748b;">' + escapeHtml(row.label) + '</span>' +
-        '<code class="copyable-code" onclick="copyCodeInteractive(this, \'' + row.value + '\')" title="Click to copy" style="font-size:1.05rem;">' + escapeHtml(row.value) + ' <i class="far fa-copy text-muted"></i></code>' +
+        '<code class="copyable-code" onclick="copyCodeInteractive(this, ' + jsArg(row.value) + ')" title="Click to copy" style="font-size:1.05rem;">' + escapeHtml(row.value) + ' <i class="far fa-copy text-muted"></i></code>' +
       '</div>'
     ).join('');
     openModal('handoverModal');
@@ -6527,8 +6551,8 @@
         '<td style="' + cell + ' font-weight:700;">' + escapeHtml(row.name) + '</td>' +
         '<td style="' + cell + '">' + escapeHtml(row.class_id || '—') + '</td>' +
         '<td style="' + cell + '">' + escapeHtml(row.parent_name || '—') + '</td>' +
-        '<td style="' + cell + '"><code class="copyable-code" onclick="copyCodeInteractive(this, \'' + row.username + '\')" title="Click to copy">' + escapeHtml(row.username) + '</code></td>' +
-        '<td style="' + cell + '"><code class="copyable-code" onclick="copyCodeInteractive(this, \'' + row.password + '\')" title="Click to copy">' + escapeHtml(row.password) + '</code></td>' +
+        '<td style="' + cell + '"><code class="copyable-code" onclick="copyCodeInteractive(this, ' + jsArg(row.username) + ')" title="Click to copy">' + escapeHtml(row.username) + '</code></td>' +
+        '<td style="' + cell + '"><code class="copyable-code" onclick="copyCodeInteractive(this, ' + jsArg(row.password) + ')" title="Click to copy">' + escapeHtml(row.password) + '</code></td>' +
       '</tr>';
     });
 
@@ -6842,7 +6866,7 @@
           '<div style="font-size:0.8rem; color:#64748b;">' + escapeHtml(kid.class_id || 'No class') + '</div></div>' +
         '<div style="font-size:0.82rem; color:#475569;"><b>' + points + '</b> points &middot; <b>' + approved + '</b> approved</div>' +
         '<div>' + (code
-          ? '<code class="copyable-code" onclick="copyCodeInteractive(this, \'' + code + '\')" title="Click to copy">' + code + ' <i class="far fa-copy text-muted"></i></code>'
+          ? '<code class="copyable-code" onclick="copyCodeInteractive(this, ' + jsArg(code) + ')" title="Click to copy">' + escapeHtml(code) + ' <i class="far fa-copy text-muted"></i></code>'
           : '<span style="font-size:0.8rem; font-weight:800; color:#22c55e;"><i class="fas fa-check-circle"></i> Claimed</span>') +
         '</div>' +
       '</div>';
@@ -6977,8 +7001,8 @@
     row.className = 'pill-row row-green';
     row.innerHTML = '<div style="flex:1 1 100%; display:flex; flex-wrap:wrap; gap:12px; align-items:center;">' +
       '<strong style="flex:1 1 170px;"><i class="fas fa-check-circle" style="color:#22c55e;"></i> ' + escapeHtml(familyName) + '</strong>' +
-      '<code class="copyable-code" onclick="copyCodeInteractive(this, \'' + result.data.username + '\')">' + result.data.username + ' <i class="far fa-copy text-muted"></i></code>' +
-      '<code class="copyable-code" onclick="copyCodeInteractive(this, \'' + result.data.password + '\')">' + result.data.password + ' <i class="far fa-copy text-muted"></i></code>' +
+      '<code class="copyable-code" onclick="copyCodeInteractive(this, ' + jsArg(result.data.username) + ')">' + escapeHtml(result.data.username) + ' <i class="far fa-copy text-muted"></i></code>' +
+      '<code class="copyable-code" onclick="copyCodeInteractive(this, ' + jsArg(result.data.password) + ')">' + escapeHtml(result.data.password) + ' <i class="far fa-copy text-muted"></i></code>' +
       '<span style="font-size:0.78rem; color:#475569;">' + result.data.migrated.length + ' children &middot; ' + kept + ' records kept</span>' +
       (result.data.failed.length
         ? '<span style="color:#b91c1c; font-weight:800; font-size:0.78rem;">' + result.data.failed.length + ' could not be moved</span>'
@@ -7173,7 +7197,7 @@
       });
       if (tch.photoURL) {
         const wrap = document.getElementById('editTchPicWrap');
-        wrap.innerHTML = '<img src="' + tch.photoURL + '" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">';
+        wrap.innerHTML = '<img src="' + avatarSrc(tch) + '" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">';
         wrap.style.border = 'none';
       } else {
         const wrap = document.getElementById('editTchPicWrap');

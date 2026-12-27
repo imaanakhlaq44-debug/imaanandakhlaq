@@ -29,6 +29,26 @@ service firebase.storage {
       );
     }
 
+    // Anyone who belongs to this school: child, family, teacher or admin, from
+    // their /users doc. A super admin belongs to every school.
+    function schoolMember(schoolId) {
+      let path = /databases/(default)/documents/users/$(request.auth.uid);
+      return firestore.exists(path) && (
+        firestore.get(path).data.get('role', '') == 'super_admin' ||
+        firestore.get(path).data.get('school_id', '') == schoolId
+      );
+    }
+
+    // This school's own admin, or a super admin.
+    function schoolAdmin(schoolId) {
+      let path = /databases/(default)/documents/users/$(request.auth.uid);
+      return firestore.exists(path) && (
+        firestore.get(path).data.get('role', '') == 'super_admin' ||
+        (firestore.get(path).data.get('role', '') == 'school_admin' &&
+         firestore.get(path).data.get('school_id', '') == schoolId)
+      );
+    }
+
     function isImage() {
       return request.resource.contentType.matches('image/.*');
     }
@@ -36,15 +56,21 @@ service firebase.storage {
     // ---------------------------------------------------------------
     // Existing: profile photos and school crests
     // ---------------------------------------------------------------
+    // `get`, never `read`: read would also grant `list`, and nothing in the
+    // app lists a folder. Pages show these photos through the download link
+    // saved on the profile, which does not come through these rules.
     match /schools/{schoolId}/users/{uid}/{file=**} {
-      allow read: if signedIn();
+      allow get: if signedIn() &&
+        (request.auth.uid == uid || schoolMember(schoolId));
       allow write: if signedIn() && request.auth.uid == uid &&
         isImage() && request.resource.size < 5 * 1024 * 1024;
     }
 
+    // The crest is the school's own: only its admin may put one up.
     match /schools/{schoolId}/{file} {
-      allow read: if signedIn();
-      allow write: if signedIn() && isImage() && request.resource.size < 5 * 1024 * 1024;
+      allow get: if signedIn();
+      allow write: if signedIn() && schoolAdmin(schoolId) &&
+        isImage() && request.resource.size < 5 * 1024 * 1024;
     }
 
     match /admins/{uid}/{file=**} {
@@ -91,8 +117,9 @@ service firebase.storage {
     // another. Staff moderate what appears through the comment's status
     // field, exactly as they moderate its text.
     match /wall_comments/{schoolId}/{postId}/{uid}/{file} {
-      allow read: if signedIn();
+      allow get: if signedIn() && schoolMember(schoolId);
       allow write: if signedIn() && request.auth.uid == uid &&
+        schoolMember(schoolId) &&
         isImage() && request.resource.size < 8 * 1024 * 1024;
     }
 
@@ -104,14 +131,12 @@ service firebase.storage {
     // or that check could be walked around by uploading straight to the
     // published path.
     //
-    // Reads are signed-in for now. This is looser than the Firestore rule on
-    // school_posts, which is scoped to the school: a signed-in user from
-    // another school cannot find these paths through any query, but could
-    // open one if they were given the URL. Tightening it needs the school id
-    // on the token (a custom claim), which Phase 3's parent access will force
-    // a decision on anyway.
+    // Read by members of the same school, like the Firestore rule on
+    // school_posts. Being signed in is not enough: anyone can open an account,
+    // and these are photographs of children. Parents who follow a wall link
+    // have no account; readParentWall hands them signed URLs instead.
     match /wall/{schoolId}/{postId}/{file} {
-      allow read: if signedIn();
+      allow get: if signedIn() && schoolMember(schoolId);
       allow write: if false;
     }
 

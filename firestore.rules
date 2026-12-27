@@ -115,16 +115,18 @@ service cloud.firestore {
         request.resource.data.status == 'pending'
       );
 
-      // Either: a newly registered user marks THEIR code as used (status flip
-      // only, recording their own uid), or staff manage their school's codes.
+      // A newly registered user marks THEIR code as used: a status flip only,
+      // recording their own uid. Staff have no update branch on purpose. An
+      // invite is what lets a new account into a school, so a branch that
+      // checked only the old document let any school admin move their own code
+      // to another school and register there as a teacher. Staff who typed a
+      // code wrong delete it and create it again.
       allow update: if isSuper() || (
         signedIn() &&
         resource.data.status == 'pending' &&
         request.resource.data.status == 'used' &&
         request.resource.data.used_by_uid == request.auth.uid &&
         onlyKeys(['status', 'used_by_uid', 'used_at'])
-      ) || (
-        isStaff() && sameSchool(resource.data)
       );
 
       allow delete: if isSuper() ||
@@ -259,10 +261,17 @@ service cloud.firestore {
         sameSchool(resource.data) &&
         onlyKeys(['game_state'])
       ) || (
-        // Teacher repair tool: attach an orphaned profile (no school yet)
-        // to the teacher's own school — never to someone else's.
+        // Teacher repair tool: attach an orphaned student (no school yet) to
+        // the teacher's own school, and only a student who redeemed one of
+        // that school's own invites. "No school" alone is not proof of
+        // anything: individual and super_admin accounts have none either, and
+        // attaching one handed the school its profile to read and delete.
         signedIn() && me().role == 'teacher' &&
         !('school_id' in resource.data) &&
+        resource.data.role == 'student' &&
+        resource.data.invitation_code is string &&
+        get(/databases/$(database)/documents/invites/$(resource.data.invitation_code)).data.school_id == mySchool() &&
+        get(/databases/$(database)/documents/invites/$(resource.data.invitation_code)).data.used_by_uid == userId &&
         request.resource.data.school_id == mySchool() &&
         onlyKeys(['school_id'])
       ) || (

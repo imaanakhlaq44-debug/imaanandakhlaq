@@ -595,6 +595,15 @@ exports.claimChild = onCall({ cors: true }, async (request) => {
     const childSnap = await tx.get(childRef);
     if (!childSnap.exists) throw new HttpsError('not-found', 'That student record is missing.');
 
+    // Staff write invites from the browser, so child_uid is only a claim. The
+    // child, the code and the family must all belong to one school, or a
+    // school could hand out a code that names another school's child.
+    const childSchool = childSnap.data().school_id;
+    if (childSnap.data().role !== 'student' || !childSchool ||
+        childSchool !== invite.school_id || childSchool !== meSnap.data().school_id) {
+      throw new HttpsError('permission-denied', 'That code is not for a student at your school.');
+    }
+
     // No family on the code means the school created the student before the
     // parent account existed. The first valid claim attaches them.
     if (!invite.family_uid) {

@@ -1788,7 +1788,13 @@ export const AuthPage = () => html`
   }
 
   function genCode(prefix) { return prefix + '-' + Math.random().toString(36).substr(2,5).toUpperCase(); }
-  function genId(prefix) { return prefix + '_' + Math.floor(100 + Math.random()*900); }
+  // A school id must not be guessable: the rules let an account claim any id no
+  // school uses yet, so with a short id someone could claim one in advance and
+  // already be admin of the school that is given it later.
+  function genId(prefix) {
+    const bytes = crypto.getRandomValues(new Uint8Array(10));
+    return prefix + '_' + Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  }
 
   window.setAuthPanel = (mode) => {
     const wrapper = document.querySelector('.auth-wrapper');
