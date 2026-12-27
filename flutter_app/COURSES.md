@@ -20,6 +20,7 @@ section shows "In preparation".
 | IBRAH Junior (Prophets) | 5 | `lib/courses/ibrah/` | `assets/data/courses/ibrah-*.json` |
 | Hajj & Umrah | 6 | `lib/courses/hajj/` | `assets/data/courses/hajj-*.json` |
 | Taleem-ul-Islam | 7 | `lib/courses/taleem/` | `assets/data/courses/taleem-*.json` |
+| Children's Ramadan | 8 | `lib/courses/ramadan/` | `assets/data/courses/ramadan-kids.json` (made by `node tool/ramadan/generate.cjs`) |
 
 Tests go in `test/courses/<course>_test.dart`.
 

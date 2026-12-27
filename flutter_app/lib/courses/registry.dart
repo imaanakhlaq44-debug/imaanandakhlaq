@@ -3,6 +3,7 @@ import 'duas/duas_course.dart';
 import 'hajj/hajj_course.dart';
 import 'ibrah/ibrah_course.dart';
 import 'quran/quran_course.dart';
+import 'ramadan/ramadan_course.dart';
 import 'salah/salah_course.dart';
 import 'tafsir/tafsir_course.dart';
 import 'taleem/taleem_course.dart';
@@ -23,5 +24,6 @@ CourseEntry? courseEntry(int index) => switch (index) {
   5 => ibrahCourse,
   6 => hajjCourse,
   7 => taleemCourse,
+  8 => ramadanCourse,
   _ => null,
 };
