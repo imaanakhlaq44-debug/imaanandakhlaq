@@ -7,6 +7,9 @@ import '../data/learning_journey.dart';
 import '../domain.dart';
 import 'book_cover.dart';
 import 'hadith_screen.dart';
+import '../courses/ramadan/ramadan_banner.dart';
+import '../courses/ramadan/ramadan_kit.dart'
+    show DayPicture, ramadanAccent, ramadanTint;
 import '../courses/registry.dart';
 import 'ui_kit.dart';
 import 'entry_screens.dart' show brandCream;
@@ -52,6 +55,7 @@ const courseTints = [
   Color(0xFFFBE2EB),
   Color(0xFFE0F2E7),
   Color(0xFFFFECD7),
+  ramadanTint,
 ];
 
 /// The atlas is drawn in native clipping widgets, not eight separate downloads.
@@ -61,28 +65,34 @@ class CourseArtwork extends StatelessWidget {
   final int index;
   final double size;
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: size,
-    height: size,
-    child: ExcludeSemantics(
-      child: ClipRect(
-        child: OverflowBox(
-          alignment: Alignment(-1 + (index % 4) * 2 / 3, index < 4 ? -1 : 1),
-          minWidth: size * 4,
-          maxWidth: size * 4,
-          minHeight: size * 2,
-          maxHeight: size * 2,
-          child: Image.asset(
-            'assets/images/course-atlas.png',
-            width: size * 4,
-            height: size * 2,
-            fit: BoxFit.fill,
-            cacheWidth: 1024,
+  Widget build(BuildContext context) => index == 8
+      // Children's Ramadan came after the atlas was drawn.
+      ? DayPicture('crescent', size: size)
+      : SizedBox(
+          width: size,
+          height: size,
+          child: ExcludeSemantics(
+            child: ClipRect(
+              child: OverflowBox(
+                alignment: Alignment(
+                  -1 + (index % 4) * 2 / 3,
+                  index < 4 ? -1 : 1,
+                ),
+                minWidth: size * 4,
+                maxWidth: size * 4,
+                minHeight: size * 2,
+                maxHeight: size * 2,
+                child: Image.asset(
+                  'assets/images/course-atlas.png',
+                  width: size * 4,
+                  height: size * 2,
+                  fit: BoxFit.fill,
+                  cacheWidth: 1024,
+                ),
+              ),
+            ),
           ),
-        ),
-      ),
-    ),
-  );
+        );
 }
 
 /// Strong colour per subject, paired with [courseTints] for the card fill.
@@ -95,6 +105,7 @@ const courseAccents = [
   Color(0xFFC2416E), // Prophet Stories
   Color(0xFF1F8A5B), // Hajj & Umrah
   Color(0xFFD9822B), // Taleem-ul-Islam
+  ramadanAccent, // Children's Ramadan
 ];
 
 class LearningDashboard extends StatelessWidget {
@@ -221,6 +232,16 @@ class LearningDashboard extends StatelessWidget {
             ),
           ),
         ),
+        if (rewardScope != null)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+            sliver: SliverToBoxAdapter(
+              child: Reveal(
+                index: count + 1,
+                child: RamadanBanner(onTap: () => onCourse(8)),
+              ),
+            ),
+          ),
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
           sliver: SliverToBoxAdapter(

@@ -61,6 +61,7 @@ const rewardCourseNamesUrdu = {
   'ibrah': 'قصص الانبیاء',
   'hajj': 'حج و عمرہ',
   'taleem': 'تعلیم الاسلام',
+  'ramadan': 'بچوں کا رمضان',
 };
 
 const rewardCourseNames = {
@@ -72,6 +73,7 @@ const rewardCourseNames = {
   'ibrah': 'Prophet Stories',
   'hajj': 'Hajj & Umrah',
   'taleem': 'Taleem-ul-Islam',
+  'ramadan': 'Children’s Ramadan',
 };
 
 /// Everything earned by one learner on this device.
