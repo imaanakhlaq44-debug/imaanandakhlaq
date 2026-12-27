@@ -246,7 +246,13 @@ class AdminFigures extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(value, style: displayStyle(18, color: adminNavy)),
-                AdminFact(label),
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 6),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: AdminFact(label),
+                  ),
+                ),
               ],
             ),
           ),

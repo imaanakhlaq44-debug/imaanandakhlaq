@@ -245,6 +245,7 @@ final adminButton = FilledButton.styleFrom(
   tapTargetSize: MaterialTapTargetSize.padded,
   textStyle: const TextStyle(
     fontFamily: 'AppSans',
+    fontFamilyFallback: ['JameelNoori'],
     fontSize: 13,
     fontWeight: FontWeight.w700,
   ),

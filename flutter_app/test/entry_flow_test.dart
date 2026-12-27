@@ -185,7 +185,7 @@ void main() {
         await tap(tester, find.text('Continue'));
         expect(repo.loginCalls, 1);
         if (entry.value == 'family') {
-          expect(find.text('Your family'), findsOneWidget);
+          expect(find.byKey(const Key('family-home')), findsOneWidget);
           expect(find.text('Ayaan'), findsOneWidget);
         }
         if (entry.value == 'individual') {
@@ -231,7 +231,7 @@ void main() {
       await tester.pumpWidget(ImaanApp(repository: repo));
       await enterSection(tester);
       // Never the school workspace here; first visit offers the space.
-      expect(find.text('Your family'), findsNothing);
+      expect(find.byKey(const Key('family-home')), findsNothing);
       expect(find.byKey(const Key('start-individual-space')), findsOneWidget);
       await tester.enterText(find.byKey(const Key('space-name')), 'Ahmed');
       await tap(tester, find.byKey(const Key('start-space')));
@@ -248,7 +248,7 @@ void main() {
       addTearDown(school.dispose);
       await tester.pumpWidget(ImaanApp(key: UniqueKey(), repository: school));
       await enterSection(tester, school: true);
-      expect(find.text('Your family'), findsOneWidget);
+      expect(find.byKey(const Key('family-home')), findsOneWidget);
     },
   );
   testWidgets(

@@ -28,7 +28,12 @@ Duration adminTime(BuildContext context, int ms) =>
 /// Text size for labels in fixed narrow columns: follows the reader's
 /// setting only a little, so neighbours stay the same size.
 TextScaler adminTight(BuildContext context) =>
-    MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.1);
+    MediaQuery.textScalerOf(context).clamp(
+      // Urdu needs its larger size to stay readable.
+      maxScaleFactor: Directionality.of(context) == TextDirection.rtl
+          ? 1.3
+          : 1.1,
+    );
 
 // ═════════════════════════════ Menu ═════════════════════════════
 
@@ -154,10 +159,11 @@ class AdminSideMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final wide = media.size.width >= _fullMenuBreakpoint;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     final item = 40.0 * media.textScaler.scale(1).clamp(1.0, 1.6);
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        media.padding.left + 14,
+      padding: EdgeInsetsDirectional.fromSTEB(
+        (rtl ? media.padding.right : media.padding.left) + 14,
         media.padding.top + 14,
         0,
         media.padding.bottom + 14,
@@ -178,7 +184,12 @@ class AdminSideMenu extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Padding(
-                    padding: EdgeInsets.fromLTRB(wide ? 14 : 18, 14, 10, 14),
+                    padding: EdgeInsetsDirectional.fromSTEB(
+                      wide ? 14 : 18,
+                      14,
+                      10,
+                      14,
+                    ),
                     child: Row(
                       children: [
                         const ClipOval(
@@ -209,14 +220,14 @@ class AdminSideMenu extends StatelessWidget {
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [
-                        AnimatedPositioned(
+                        AnimatedPositionedDirectional(
                           duration: adminTime(context, 380),
                           curve: Curves.easeOutBack,
                           top: item * selected,
-                          left: 12,
-                          right: 0,
+                          start: 12,
+                          end: 0,
                           height: item,
-                          child: const CustomPaint(painter: _TabPainter()),
+                          child: CustomPaint(painter: _TabPainter(rtl: rtl)),
                         ),
                         Column(
                           children: [
@@ -239,7 +250,12 @@ class AdminSideMenu extends StatelessWidget {
                   const SizedBox(height: 16),
                   const Spacer(),
                   Padding(
-                    padding: EdgeInsets.fromLTRB(wide ? 14 : 18, 0, 10, 14),
+                    padding: EdgeInsetsDirectional.fromSTEB(
+                      wide ? 14 : 18,
+                      0,
+                      10,
+                      14,
+                    ),
                     child: Row(
                       children: [
                         CircleAvatar(
@@ -318,7 +334,7 @@ class _MenuItem extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(14),
           child: Padding(
-            padding: EdgeInsets.only(left: wide ? 24 : 26, right: 12),
+            padding: EdgeInsetsDirectional.only(start: wide ? 24 : 26, end: 12),
             child: Row(
               children: [
                 _MenuIcon(page, color: color, size: 18),
@@ -354,13 +370,19 @@ class _MenuItem extends StatelessWidget {
 }
 
 /// The page-coloured tab: round on the left, flaring into the page on the
-/// right so menu and page read as one sheet.
+/// right so menu and page read as one sheet. Mirrored in Urdu.
 class _TabPainter extends CustomPainter {
-  const _TabPainter();
+  const _TabPainter({required this.rtl});
+  final bool rtl;
   @override
   void paint(Canvas canvas, Size size) {
     const r = 14.0;
     final w = size.width, h = size.height;
+    if (rtl) {
+      canvas
+        ..translate(w, 0)
+        ..scale(-1, 1);
+    }
     final path = Path()
       ..moveTo(w, -r)
       ..arcToPoint(Offset(w - r, 0), radius: const Radius.circular(r))
@@ -383,7 +405,7 @@ class _TabPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_TabPainter old) => false;
+  bool shouldRepaint(_TabPainter old) => old.rtl != rtl;
 }
 
 /// The same pages as a floating bar on phones.
@@ -524,7 +546,7 @@ class AdminHome extends StatelessWidget {
             (inner - 10 * (columns - 1)) / columns * span + 10 * (span - 1);
         return SingleChildScrollView(
           key: listKey,
-          padding: EdgeInsets.fromLTRB(
+          padding: EdgeInsetsDirectional.fromSTEB(
             left,
             media.padding.top + 12,
             12,
@@ -746,7 +768,12 @@ class AdminPage extends StatelessWidget {
     final left = media.size.width >= adminMenuBreakpoint ? 16.0 : 12.0;
     return ListView(
       key: listKey,
-      padding: EdgeInsets.fromLTRB(left, media.padding.top + 12, 12, 14),
+      padding: EdgeInsetsDirectional.fromSTEB(
+        left,
+        media.padding.top + 12,
+        12,
+        14,
+      ),
       children: [
         Text(title, style: displayStyle(20, color: adminNavy, height: 1.5)),
         if (subtitle != null)
@@ -754,7 +781,7 @@ class AdminPage extends StatelessWidget {
         const SizedBox(height: 10),
         for (final child in children)
           Align(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 720),
               child: child,
