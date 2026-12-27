@@ -261,6 +261,26 @@ class AdminFigures extends StatelessWidget {
   );
 }
 
+/// An on/off switch: green when on, quiet cream when off.
+class AdminSwitch extends StatelessWidget {
+  const AdminSwitch({super.key, required this.value, required this.onChanged});
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  @override
+  Widget build(BuildContext context) => Switch(
+    value: value,
+    onChanged: onChanged,
+    activeThumbColor: Colors.white,
+    activeTrackColor: successInk,
+    inactiveThumbColor: adminQuiet,
+    inactiveTrackColor: adminTone,
+    trackOutlineColor: WidgetStateProperty.resolveWith(
+      (states) =>
+          states.contains(WidgetState.selected) ? successInk : adminQuiet,
+    ),
+  );
+}
+
 /// A login detail to hand over, with a copy button.
 class AdminCopyRow extends StatelessWidget {
   const AdminCopyRow({super.key, required this.label, required this.value});

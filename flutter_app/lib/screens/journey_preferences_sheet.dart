@@ -4,31 +4,56 @@ import 'package:flutter/material.dart';
 import '../data/journey_account.dart';
 import '../data/learning_journey.dart';
 import '../domain.dart';
+import '../l10n/language.dart';
+import 'admin_shell.dart';
+import 'admin_windows.dart';
+import 'ui_kit.dart';
 
+/// Opens a child's Learning Journey settings for their parent.
 Future<void> showJourneyPreferences(
   BuildContext context,
   FirebaseFirestore db,
   Profile learner,
-) => showDialog<void>(
-  context: context,
-  builder: (_) => _JourneyPreferencesDialog(
-    name: learner.name,
-    document: JourneyPreferences.document(db, learner.learnerId),
-  ),
-);
-
-class _JourneyPreferencesDialog extends StatefulWidget {
-  const _JourneyPreferencesDialog({required this.name, required this.document});
-
-  final String name;
-  final DocumentReference<Map<String, dynamic>> document;
-
-  @override
-  State<_JourneyPreferencesDialog> createState() =>
-      _JourneyPreferencesDialogState();
+) {
+  final document = JourneyPreferences.document(db, learner.learnerId);
+  const budget = Duration(seconds: 8);
+  return showAdminCard<void>(
+    context,
+    builder: (_) => LanguageScope(
+      urduScale: dashboardUrduScale,
+      child: JourneySettingsWindow(
+        name: learner.name,
+        load: () async {
+          final result = await document
+              .get(const GetOptions(source: Source.server))
+              .timeout(budget);
+          return JourneyPreferences.fromMap(result.data());
+        },
+        save: (next) => db.runTransaction((transaction) async {
+          transaction.set(document, next.toMap());
+        }, timeout: budget),
+      ),
+    ),
+  );
 }
 
-class _JourneyPreferencesDialogState extends State<_JourneyPreferencesDialog> {
+class JourneySettingsWindow extends StatefulWidget {
+  const JourneySettingsWindow({
+    super.key,
+    required this.name,
+    required this.load,
+    required this.save,
+  });
+
+  final String name;
+  final Future<JourneyPreferences> Function() load;
+  final Future<void> Function(JourneyPreferences) save;
+
+  @override
+  State<JourneySettingsWindow> createState() => _JourneySettingsWindowState();
+}
+
+class _JourneySettingsWindowState extends State<JourneySettingsWindow> {
   JourneyPreferences? _draft;
   bool _saving = false;
   bool _loadFailed = false;
@@ -43,12 +68,8 @@ class _JourneyPreferencesDialogState extends State<_JourneyPreferencesDialog> {
   Future<void> _load() async {
     setState(() => _loadFailed = false);
     try {
-      final result = await widget.document
-          .get(const GetOptions(source: Source.server))
-          .timeout(const Duration(seconds: 8));
-      if (mounted) {
-        setState(() => _draft = JourneyPreferences.fromMap(result.data()));
-      }
+      final loaded = await widget.load();
+      if (mounted) setState(() => _draft = loaded);
     } catch (_) {
       if (mounted) setState(() => _loadFailed = true);
     }
@@ -60,9 +81,7 @@ class _JourneyPreferencesDialogState extends State<_JourneyPreferencesDialog> {
       _saveFailed = false;
     });
     try {
-      await widget.document.firestore.runTransaction((transaction) async {
-        transaction.set(widget.document, next.toMap());
-      }, timeout: const Duration(seconds: 8));
+      await widget.save(next);
       if (mounted) Navigator.of(context).pop();
     } catch (_) {
       if (mounted) setState(() => _saveFailed = true);
@@ -71,127 +90,229 @@ class _JourneyPreferencesDialogState extends State<_JourneyPreferencesDialog> {
     }
   }
 
+  void _change(JourneyPreferences next) => setState(() => _draft = next);
+
+  String _lane(JourneyLane lane) => switch (lane) {
+    JourneyLane.parentLed => tr(lane.label, 'بڑے کے ساتھ'),
+    JourneyLane.guided => tr(lane.label, 'رہنمائی کے ساتھ'),
+    JourneyLane.core => tr(lane.label, 'بنیادی'),
+    JourneyLane.advanced => tr(lane.label, 'اعلیٰ'),
+  };
+
   @override
   Widget build(BuildContext context) {
     final draft = _draft;
     return PopScope(
       canPop: !_saving,
-      child: AlertDialog(
-        scrollable: true,
-        title: Text('Learning Journey for ${widget.name}'),
-        content: SizedBox(
-          width: 400,
-          child: draft == null
-              ? (_loadFailed
-                    ? Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Text('Settings could not be opened.'),
-                          TextButton(
-                            onPressed: _load,
-                            child: const Text('Retry'),
-                          ),
-                        ],
-                      )
-                    : const LinearProgressIndicator())
-              : Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Sync progress between devices'),
-                      subtitle: const Text(
-                        'Shares lesson completion and review dates with your signed-in account.',
-                      ),
-                      value: draft.sync,
-                      onChanged: _saving
-                          ? null
-                          : (sync) => setState(
-                              () => _draft = draft.copyWith(sync: sync),
-                            ),
-                    ),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Learn with an adult'),
-                      value: draft.supported,
-                      onChanged: _saving
-                          ? null
-                          : (supported) => setState(
-                              () =>
-                                  _draft = draft.copyWith(supported: supported),
-                            ),
-                    ),
-                    DropdownButtonFormField<String>(
-                      initialValue: draft.lane?.name ?? '',
-                      decoration: const InputDecoration(
-                        labelText: 'Learning age group',
-                      ),
-                      items: [
-                        const DropdownMenuItem(
-                          value: '',
-                          child: Text('Use the standard journey'),
-                        ),
-                        for (final lane in JourneyLane.values)
-                          DropdownMenuItem(
-                            value: lane.name,
-                            child: Text('${lane.ages} · ${lane.label}'),
-                          ),
-                      ],
-                      onChanged: _saving
-                          ? null
-                          : (value) => setState(() {
-                              _draft = JourneyPreferences(
-                                sync: draft.sync,
-                                supported: draft.supported,
-                                sessionMinutes: draft.sessionMinutes,
-                                lane: JourneyLane.values
-                                    .where((item) => item.name == value)
-                                    .firstOrNull,
-                              );
-                            }),
-                    ),
-                    DropdownButtonFormField<int>(
-                      initialValue: draft.sessionMinutes,
-                      decoration: const InputDecoration(
-                        labelText: 'Session limit',
-                      ),
-                      items: [
-                        for (final limit in const [0, 5, 10, 15, 20])
-                          DropdownMenuItem(
-                            value: limit,
-                            child: Text(
-                              limit == 0 ? 'No limit' : '$limit minutes',
-                            ),
-                          ),
-                      ],
-                      onChanged: _saving
-                          ? null
-                          : (limit) {
-                              if (limit == null) return;
-                              setState(
-                                () => _draft = draft.copyWith(
-                                  sessionMinutes: limit,
-                                ),
-                              );
-                            },
-                    ),
-                    if (_saveFailed)
-                      const Text('Settings could not be saved. Try again.'),
-                  ],
-                ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: _saving ? null : () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
+      child: AdminWindow(
+        key: const Key('journey-settings'),
+        title: tr('Journey settings', 'سفر کی ترتیبات'),
+        subtitle: widget.name,
+        leading: const AdminBadge(Icons.tune_rounded),
+        canClose: false,
+        children: [
           if (draft != null)
-            FilledButton(
-              onPressed: _saving ? null : () => _save(draft),
-              child: Text(_saving ? 'Saving…' : 'Save'),
+            ..._form(draft)
+          else if (_loadFailed)
+            Text(
+              tr(
+                'Settings could not be opened. Check the connection and '
+                    'try again.',
+                'ترتیبات نہیں کھل سکیں۔ انٹرنیٹ دیکھ کر دوبارہ کوشش کریں۔',
+              ),
+              style: const TextStyle(color: dangerInk),
+            )
+          else
+            const LinearProgressIndicator(
+              color: adminNavy,
+              backgroundColor: adminTone,
             ),
+          if (_saveFailed) ...[
+            const SizedBox(height: 10),
+            Text(
+              tr(
+                'Settings could not be saved. Try again.',
+                'ترتیبات محفوظ نہیں ہو سکیں۔ دوبارہ کوشش کریں۔',
+              ),
+              style: const TextStyle(color: dangerInk),
+            ),
+          ],
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton(
+                  onPressed: _saving ? null : () => Navigator.of(context).pop(),
+                  style: adminQuietButton,
+                  child: Text(tr('Cancel', 'منسوخ')),
+                ),
+              ),
+              if (draft != null || _loadFailed) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton(
+                    key: const Key('journey-settings-save'),
+                    onPressed: _saving
+                        ? null
+                        : draft == null
+                        ? _load
+                        : () => _save(draft),
+                    style: adminWideButton(),
+                    child: Text(
+                      draft == null
+                          ? tr('Retry', 'دوبارہ کوشش کریں')
+                          : _saving
+                          ? tr('Saving…', 'محفوظ ہو رہا ہے…')
+                          : tr('Save', 'محفوظ کریں'),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
         ],
       ),
     );
   }
+
+  List<Widget> _form(JourneyPreferences draft) => [
+    _SwitchRow(
+      key: const Key('journey-sync'),
+      title: tr(
+        'Sync progress between devices',
+        'سب فونوں پر پیش رفت ایک رکھیں',
+      ),
+      subtitle: tr(
+        'Shares finished lessons and review dates with your account.',
+        'مکمل سبق اور دہرائی کی تاریخیں آپ کے اکاؤنٹ میں محفوظ ہوتی ہیں۔',
+      ),
+      value: draft.sync,
+      onChanged: _saving ? null : (v) => _change(draft.copyWith(sync: v)),
+    ),
+    _SwitchRow(
+      key: const Key('journey-adult'),
+      title: tr('Learn with an adult', 'کسی بڑے کے ساتھ سیکھیں'),
+      value: draft.supported,
+      onChanged: _saving ? null : (v) => _change(draft.copyWith(supported: v)),
+    ),
+    const SizedBox(height: 14),
+    _choice<String>(
+      key: const Key('journey-age'),
+      label: tr('Learning age group', 'سیکھنے کی عمر'),
+      value: draft.lane?.name ?? '',
+      options: [
+        ('', tr('Use the standard journey', 'عام سفر رکھیں')),
+        for (final lane in JourneyLane.values)
+          (lane.name, '${lane.ages} · ${_lane(lane)}'),
+      ],
+      onChanged: (value) => _change(
+        JourneyPreferences(
+          sync: draft.sync,
+          supported: draft.supported,
+          sessionMinutes: draft.sessionMinutes,
+          lane: JourneyLane.values
+              .where((item) => item.name == value)
+              .firstOrNull,
+        ),
+      ),
+    ),
+    const SizedBox(height: 12),
+    _choice<int>(
+      key: const Key('journey-limit'),
+      label: tr('Session limit', 'ایک نشست کا وقت'),
+      value: draft.sessionMinutes,
+      options: [
+        for (final limit in const [0, 5, 10, 15, 20])
+          (
+            limit,
+            limit == 0
+                ? tr('No limit', 'کوئی حد نہیں')
+                : tr('$limit minutes', '$limit منٹ'),
+          ),
+      ],
+      onChanged: (limit) => _change(draft.copyWith(sessionMinutes: limit)),
+    ),
+  ];
+
+  Widget _choice<T>({
+    required Key key,
+    required String label,
+    required T value,
+    required List<(T, String)> options,
+    required ValueChanged<T> onChanged,
+  }) => DropdownButtonFormField<T>(
+    key: key,
+    initialValue: value,
+    isExpanded: true,
+    dropdownColor: adminCard,
+    borderRadius: BorderRadius.circular(11),
+    decoration: adminField(label),
+    items: [
+      for (final (option, text) in options)
+        DropdownMenuItem(
+          value: option,
+          // The open list lies outside this window's text direction.
+          alignment: AppLanguage.instance.urdu
+              ? Alignment.centerRight
+              : Alignment.centerLeft,
+          child: Text(text, textDirection: AppLanguage.instance.direction),
+        ),
+    ],
+    onChanged: _saving
+        ? null
+        : (v) {
+            if (v != null) onChanged(v);
+          },
+  );
+}
+
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow({
+    super.key,
+    required this.title,
+    required this.value,
+    required this.onChanged,
+    this.subtitle,
+  });
+  final String title;
+  final String? subtitle;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: InkWell(
+      onTap: onChanged == null ? null : () => onChanged!(!value),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: adminHairline)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: adminNavy,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (subtitle != null)
+                    Text(
+                      subtitle!,
+                      style: const TextStyle(color: adminQuiet, fontSize: 12.5),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            AdminSwitch(value: value, onChanged: onChanged),
+          ],
+        ),
+      ),
+    ),
+  );
 }

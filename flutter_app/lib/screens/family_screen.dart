@@ -1097,11 +1097,9 @@ class _WeeklyReportCard extends StatelessWidget {
     builder: (context, _) => AdminPanel(
       key: const Key('weekly-report-card'),
       title: tr('Weekly report on this phone', 'اس فون پر ہفتہ وار رپورٹ'),
-      trailing: Switch(
+      trailing: AdminSwitch(
         key: const Key('weekly-report-switch'),
         value: report.on,
-        activeThumbColor: Colors.white,
-        activeTrackColor: successInk,
         onChanged: report.busy ? null : (v) => _switch(context, v),
       ),
       child: Column(
