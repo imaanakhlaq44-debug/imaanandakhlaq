@@ -4,6 +4,7 @@ import '../app_theme.dart';
 import '../data/catalog.dart';
 import '../data/checklist_cloud.dart';
 import '../data/learning_journey.dart';
+import '../data/small_actions.dart';
 import '../domain.dart';
 import 'book_cover.dart';
 import 'hadith_screen.dart';
@@ -224,7 +225,7 @@ class LearningDashboard extends StatelessWidget {
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
           sliver: SliverToBoxAdapter(
-            child: Reveal(index: count + 1, child: const _SmallActionCard()),
+            child: Reveal(index: count + 1, child: const SmallActionCard()),
           ),
         ),
       ],
@@ -495,15 +496,42 @@ class _MapTile extends StatelessWidget {
 }
 
 /// Today's small good deed. Tapping "I did it" celebrates on the spot; the
-/// tick is only for this visit and is not saved anywhere.
-class _SmallActionCard extends StatefulWidget {
-  const _SmallActionCard();
+/// tick is only for this visit and is not saved anywhere. The deed changes
+/// every day, also when the app was left open overnight.
+class SmallActionCard extends StatefulWidget {
+  const SmallActionCard({super.key, this.clock = DateTime.now});
+  final DateTime Function() clock;
   @override
-  State<_SmallActionCard> createState() => _SmallActionCardState();
+  State<SmallActionCard> createState() => _SmallActionCardState();
 }
 
-class _SmallActionCardState extends State<_SmallActionCard> {
+class _SmallActionCardState extends State<SmallActionCard>
+    with WidgetsBindingObserver {
   bool _done = false;
+  late var _action = smallActionFor(widget.clock());
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    final today = smallActionFor(widget.clock());
+    if (today == _action) return;
+    setState(() {
+      _action = today;
+      _done = false;
+    });
+  }
 
   @override
   Widget build(BuildContext context) => AnimatedContainer(
@@ -602,13 +630,10 @@ class _SmallActionCardState extends State<_SmallActionCard> {
                     Text(
                       _done
                           ? tr(
-                              'You made someone smile today.',
-                              'آج آپ نے کسی کے چہرے پر مسکراہٹ بکھیر دی۔',
+                              'You did a good deed today.',
+                              'آج آپ نے ایک نیک کام کیا۔',
                             )
-                          : tr(
-                              'Say one kind thing to someone.',
-                              'کسی سے ایک اچھی بات کہیں۔',
-                            ),
+                          : tr(_action.en, _action.ur),
                       style: const TextStyle(
                         color: brandNavy,
                         fontSize: 14.5,
