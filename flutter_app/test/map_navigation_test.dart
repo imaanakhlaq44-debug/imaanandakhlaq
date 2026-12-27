@@ -148,7 +148,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     await tester.scrollUntilVisible(
-      find.byKey(const Key('map-explore')),
+      find.byKey(const Key('map-challenge')),
       250,
       scrollable: find.byType(Scrollable).first,
     );
@@ -156,6 +156,14 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.tap(find.byKey(const Key('nav-home')));
     await tester.pumpAndSettle();
+    // Large text pushes the subjects below the fold on a phone this small.
+    await tester.scrollUntilVisible(
+      find.text('Explore learning'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
     expect(find.text('Explore learning'), findsOneWidget);
   });
   testWidgets('home adventure tile opens the same native map', (tester) async {
@@ -164,6 +172,12 @@ void main() {
     addTearDown(repo.dispose);
     await tester.pumpWidget(ImaanApp(repository: repo));
     await enterSection(tester);
+    // The tile sits below the fold, so the lazy grid builds it on scroll.
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('home-map')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.ensureVisible(find.byKey(const Key('home-map')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('home-map')));
