@@ -1,7 +1,5 @@
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../admin_domain.dart';
 import '../app_theme.dart';
 import '../data/app_repository.dart';
@@ -9,10 +7,10 @@ import '../domain.dart';
 import '../teacher_domain.dart';
 import 'admin_lists.dart';
 import 'admin_overview.dart';
+import 'admin_shell.dart';
 import 'admin_windows.dart';
-import 'admin_web_screen.dart' show adminDashboardUrl;
-import 'entry_screens.dart' show BrandLogoRing, brandCream;
-import 'org_screens.dart' show ChildLoginsScreen;
+import 'child_logins.dart';
+import 'entry_screens.dart' show brandCream;
 import 'ui_kit.dart';
 
 /// Messages from the admin Cloud Functions are written for people; show them.
@@ -55,9 +53,6 @@ class AdminDashboard extends StatefulWidget {
 class _AdminDashboardState extends State<AdminDashboard> {
   int _tab = 0;
 
-  /// Keeps the open page, search text included, when the window changes
-  /// between the side menu and the bottom bar.
-  final _page = GlobalKey();
   String _studentFilter = filterAll;
   late Stream<List<SchoolMember>> _members;
   late Stream<List<(String, Map<String, dynamic>)>> _sheets;
@@ -150,7 +145,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
                       onAddStudent: actions.addStudent,
                       onAddTeacher: actions.addTeacher,
                       onAddFamily: actions.addFamily,
-                      onOpenWebsite: () => _openWebsite(context),
+                      onOpenWebsite: () =>
+                          openAdminSite(context, '/admin-dashboard'),
                       onShowStudents: () => _go(1, filter: filterAll),
                       onShowUnlinked: () => _go(1, filter: filterNoFamily),
                       onShowQuiet: () => _go(1, filter: filterQuiet),
@@ -170,39 +166,51 @@ class _AdminDashboardState extends State<AdminDashboard> {
                       summary: summary,
                       onSignOut: widget.onSignOut,
                       onChooseSection: widget.onChooseSection,
-                      onOpenWebsite: () => _openWebsite(context),
+                      onOpenWebsite: () =>
+                          openAdminSite(context, '/admin-dashboard'),
                       onChildLogins: () => _openChildLogins(context),
                     ),
                   ],
                 );
               }
-              final menu =
-                  MediaQuery.sizeOf(context).width >= adminMenuBreakpoint;
-              return AnnotatedRegion<SystemUiOverlayStyle>(
-                value: SystemUiOverlayStyle.dark,
-                child: Theme(
-                  data: adminTheme(Theme.of(context)),
-                  child: Scaffold(
-                    key: const Key('admin-dashboard'),
-                    backgroundColor: adminPaper,
-                    // On the home page the cards pass behind the floating bar.
-                    extendBody: _tab == 0,
-                    body: Row(
-                      children: [
-                        if (menu)
-                          AdminSideMenu(
-                            selected: _tab,
-                            onSelected: _go,
-                            adminName: widget.account.name,
-                            summary: summary,
-                          ),
-                        Expanded(key: _page, child: body),
-                      ],
+              return KeyedSubtree(
+                key: const Key('admin-dashboard'),
+                child: AdminShell(
+                  name: widget.account.name,
+                  role: 'School admin',
+                  selected: _tab,
+                  onSelected: _go,
+                  items: [
+                    const AdminMenuItem(
+                      'admin-tab-overview',
+                      'Home',
+                      Icons.space_dashboard_rounded,
                     ),
-                    bottomNavigationBar: menu
-                        ? null
-                        : AdminBottomBar(selected: _tab, onSelected: _go),
-                  ),
+                    AdminMenuItem(
+                      'admin-tab-students',
+                      'Students',
+                      Icons.school_rounded,
+                      count: summary?.students.length,
+                    ),
+                    AdminMenuItem(
+                      'admin-tab-teachers',
+                      'Teachers',
+                      Icons.co_present_rounded,
+                      count: summary?.teachers.length,
+                    ),
+                    AdminMenuItem(
+                      'admin-tab-families',
+                      'Families',
+                      Icons.family_restroom_rounded,
+                      count: summary?.families.length,
+                    ),
+                    const AdminMenuItem(
+                      'admin-tab-more',
+                      'More',
+                      Icons.settings_rounded,
+                    ),
+                  ],
+                  body: body,
                 ),
               );
             },
@@ -219,16 +227,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
       ),
     ),
   );
-
-  Future<void> _openWebsite(BuildContext context) async {
-    final ok = await launchUrl(
-      adminDashboardUrl(widget.account.role),
-      mode: LaunchMode.externalApplication,
-    );
-    if (!ok && context.mounted) {
-      showMessage(context, 'Could not open the browser.');
-    }
-  }
 }
 
 // ═════════════════════════════ Students ═════════════════════════════
@@ -620,148 +618,49 @@ class _MoreTab extends StatelessWidget {
   final VoidCallback? onChooseSection;
 
   @override
-  Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
-    final left = media.size.width >= adminMenuBreakpoint ? 16.0 : 12.0;
-    return ListView(
-      key: const Key('admin-more'),
-      padding: EdgeInsets.fromLTRB(left, media.padding.top + 12, 12, 14),
-      children: [
-        Text('More', style: displayStyle(20, color: adminNavy, height: 1.9)),
-        const SizedBox(height: 10),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: Material(
-              color: adminCard,
-              borderRadius: BorderRadius.circular(16),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-                    child: Row(
-                      children: [
-                        const BrandLogoRing(size: 44),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                account.name,
-                                style: displayStyle(15, color: adminNavy),
-                              ),
-                              Text(
-                                '$schoolName · School admin',
-                                style: const TextStyle(
-                                  color: adminQuiet,
-                                  fontSize: 12.5,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  _MoreRow(
-                    key: const Key('admin-child-logins'),
-                    icon: Icons.pin_rounded,
-                    title: "Children's roll numbers & PINs",
-                    subtitle:
-                        'Children sign in without email: school link, roll '
-                        'number, PIN.',
-                    trailing: Icons.chevron_right_rounded,
-                    onTap: onChildLogins,
-                  ),
-                  _MoreRow(
-                    icon: Icons.language_rounded,
-                    title: 'Full dashboard on the website',
-                    subtitle:
-                        'Bulk import, attendance register, printing and '
-                        'settings.',
-                    trailing: Icons.open_in_new_rounded,
-                    onTap: onOpenWebsite,
-                  ),
-                  if (onChooseSection != null)
-                    _MoreRow(
-                      icon: Icons.swap_horiz_rounded,
-                      title: 'Choose section',
-                      onTap: onChooseSection!,
-                    ),
-                  _MoreRow(
-                    key: const Key('admin-sign-out'),
-                    icon: Icons.logout_rounded,
-                    title: 'Sign out',
-                    color: dangerInk,
-                    onTap: onSignOut,
-                  ),
-                ],
-              ),
-            ),
+  Widget build(BuildContext context) => AdminPage(
+    listKey: const Key('admin-more'),
+    title: 'More',
+    children: [
+      AdminAccountCard(
+        name: account.name,
+        subtitle: '$schoolName · School admin',
+        rows: [
+          AdminMenuRow(
+            key: const Key('admin-child-logins'),
+            icon: Icons.pin_rounded,
+            title: "Children's roll numbers & PINs",
+            subtitle:
+                'Children sign in without email: school link, roll '
+                'number, PIN.',
+            trailing: Icons.chevron_right_rounded,
+            onTap: onChildLogins,
           ),
-        ),
-      ],
-    );
-  }
-}
-
-class _MoreRow extends StatelessWidget {
-  const _MoreRow({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.onTap,
-    this.subtitle,
-    this.trailing,
-    this.color = adminNavy,
-  });
-  final IconData icon;
-  final String title;
-  final String? subtitle;
-  final IconData? trailing;
-  final Color color;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    child: Container(
-      constraints: const BoxConstraints(minHeight: 46),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: adminHairline)),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: color),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    color: color,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                if (subtitle != null)
-                  Text(
-                    subtitle!,
-                    style: const TextStyle(color: adminQuiet, fontSize: 12.5),
-                  ),
-              ],
-            ),
+          AdminMenuRow(
+            icon: Icons.language_rounded,
+            title: 'Full dashboard on the website',
+            subtitle:
+                'Bulk import, attendance register, printing and '
+                'settings.',
+            trailing: Icons.open_in_new_rounded,
+            onTap: onOpenWebsite,
           ),
-          if (trailing != null) Icon(trailing, size: 17, color: adminQuiet),
+          if (onChooseSection != null)
+            AdminMenuRow(
+              icon: Icons.swap_horiz_rounded,
+              title: 'Choose section',
+              onTap: onChooseSection!,
+            ),
+          AdminMenuRow(
+            key: const Key('admin-sign-out'),
+            icon: Icons.logout_rounded,
+            title: 'Sign out',
+            color: dangerInk,
+            onTap: onSignOut,
+          ),
         ],
       ),
-    ),
+    ],
   );
 }
 
@@ -923,7 +822,8 @@ class _Actions {
       _reset(f, () => repository.resetFamilyPassword(f));
 
   Future<void> _reset(SchoolMember m, Future<Handover> Function() run) async {
-    if (!await _confirm(
+    if (!await adminConfirm(
+      context,
       title: 'Reset password?',
       message:
           '${m.name} will need the new password to sign in. '
@@ -940,7 +840,8 @@ class _Actions {
   }
 
   Future<void> removeTeacher(SchoolMember t) async {
-    if (!await _confirm(
+    if (!await adminConfirm(
+      context,
       title: 'Remove ${t.name}?',
       message:
           'Their login is deleted and they can no longer sign in. '
@@ -1120,46 +1021,6 @@ class _Actions {
       ],
     ),
   );
-
-  Future<bool> _confirm({
-    required String title,
-    required String message,
-    required String action,
-    required IconData icon,
-    required Color color,
-  }) async =>
-      await showAdminCard<bool>(
-        context,
-        builder: (context) => AdminWindow(
-          title: title,
-          subtitle: message,
-          leading: AdminBadge(icon, color: color),
-          canClose: false,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () => Navigator.pop(context, false),
-                    style: adminQuietButton,
-                    child: const Text('Cancel'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: FilledButton(
-                    key: const Key('admin-confirm'),
-                    style: adminWideButton(color),
-                    onPressed: () => Navigator.pop(context, true),
-                    child: Text(action),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ) ??
-      false;
 
   Future<T?> _busy<T>(Future<T> Function() task) async {
     showDialog<void>(

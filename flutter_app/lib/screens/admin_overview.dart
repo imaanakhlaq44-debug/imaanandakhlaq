@@ -3,412 +3,13 @@ import 'package:flutter/material.dart';
 import '../admin_domain.dart';
 import '../app_theme.dart';
 import 'admin_lists.dart' show adminButton;
-import 'entry_screens.dart' show launchLogo;
+import 'admin_shell.dart';
 import 'ui_kit.dart';
 
-/// The school dashboard's own colours: warm cream paper, cream-white cards
-/// and one deep navy for the menu and the "Needs attention" card.
-const adminPaper = Color(0xFFF4E7CF);
-const adminCard = Color(0xFFFFFAF0);
-const adminNavy = Color(0xFF17213F);
-const adminTone = Color(0xFFF0DFBE);
-const adminHairline = Color(0xFFE9DDC6);
-const adminQuiet = Color(0xFF6A6456);
-const _amber = Color(0xFFEF9F35);
-const _onNavyQuiet = Color(0xFFC6CEE4);
-
 /// Class colours in a fixed order, checked to stay apart for colour-blind
-/// readers. Further classes share [_otherColor] instead of a repeated hue.
-const _classColors = [brandIndigo, brandPink, brandOrange, successInk];
-const _otherColor = Color(0xFF9A927F);
-
-const adminMenuBreakpoint = 760.0;
-const _fullMenuBreakpoint = 1180.0;
-
-Duration _time(BuildContext context, int ms) =>
-    MediaQuery.of(context).disableAnimations
-    ? Duration.zero
-    : Duration(milliseconds: ms);
-
-/// Text size for labels in fixed narrow columns: follows the reader's
-/// setting only a little, so neighbours stay the same size.
-TextScaler _tight(BuildContext context) =>
-    MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.1);
-
-// ═════════════════════════════ Menu ═════════════════════════════
-
-const _menu = [
-  ('overview', 'Home', Icons.space_dashboard_rounded),
-  ('students', 'Students', Icons.school_rounded),
-  ('teachers', 'Teachers', Icons.co_present_rounded),
-  ('families', 'Families', Icons.family_restroom_rounded),
-  ('more', 'More', Icons.settings_rounded),
-];
-
-/// Floating navy menu for tablets and computers. The chosen page's tab is cut
-/// out of the menu in the page colour and slides when the page changes.
-/// Narrower windows show the icons alone.
-class AdminSideMenu extends StatelessWidget {
-  const AdminSideMenu({
-    super.key,
-    required this.selected,
-    required this.onSelected,
-    required this.adminName,
-    this.summary,
-  });
-  final int selected;
-  final ValueChanged<int> onSelected;
-  final String adminName;
-  final SchoolSummary? summary;
-
-  @override
-  Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
-    final wide = media.size.width >= _fullMenuBreakpoint;
-    final item = 40.0 * media.textScaler.scale(1).clamp(1.0, 1.6);
-    final counts = [
-      null,
-      summary?.students.length,
-      summary?.teachers.length,
-      summary?.families.length,
-      null,
-    ];
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        media.padding.left + 14,
-        media.padding.top + 14,
-        0,
-        media.padding.bottom + 14,
-      ),
-      child: Container(
-        width: wide ? 196 : 68,
-        decoration: BoxDecoration(
-          color: adminNavy,
-          borderRadius: BorderRadius.circular(22),
-        ),
-        // Scrolls only when the window is too short, as on a phone held
-        // sideways.
-        child: CustomScrollView(
-          slivers: [
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(wide ? 14 : 18, 14, 10, 14),
-                    child: Row(
-                      children: [
-                        const ClipOval(
-                          child: Image(
-                            image: ResizeImage(
-                              AssetImage(launchLogo),
-                              width: 120,
-                            ),
-                            width: 32,
-                            height: 32,
-                            semanticLabel: 'Imaan Akhlaq Learning Hub',
-                          ),
-                        ),
-                        if (wide) ...[
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'Imaan Akhlaq',
-                              style: displayStyle(15.5, color: Colors.white),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  SizedBox(
-                    height: item * _menu.length,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        AnimatedPositioned(
-                          duration: _time(context, 380),
-                          curve: Curves.easeOutBack,
-                          top: item * selected,
-                          left: 12,
-                          right: 0,
-                          height: item,
-                          child: const CustomPaint(painter: _TabPainter()),
-                        ),
-                        Column(
-                          children: [
-                            for (final (i, (id, label, icon)) in _menu.indexed)
-                              SizedBox(
-                                height: item,
-                                child: _MenuItem(
-                                  key: Key('admin-tab-$id'),
-                                  label: label,
-                                  icon: icon,
-                                  count: counts[i],
-                                  wide: wide,
-                                  selected: selected == i,
-                                  onTap: () => onSelected(i),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Spacer(),
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(wide ? 14 : 18, 0, 10, 14),
-                    child: Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 16,
-                          backgroundColor: _amber,
-                          child: Text(
-                            avatarInitial(adminName),
-                            style: const TextStyle(
-                              color: adminNavy,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        if (wide) ...[
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  adminName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const Text(
-                                  'School admin',
-                                  style: TextStyle(
-                                    color: _onNavyQuiet,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _MenuItem extends StatelessWidget {
-  const _MenuItem({
-    super.key,
-    required this.label,
-    required this.icon,
-    required this.count,
-    required this.wide,
-    required this.selected,
-    required this.onTap,
-  });
-  final String label;
-  final IconData icon;
-  final int? count;
-  final bool wide, selected;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) {
-    final color = selected ? adminNavy : _onNavyQuiet;
-    final row = Semantics(
-      button: true,
-      selected: selected,
-      label: count == null ? label : '$label, $count',
-      excludeSemantics: true,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: Padding(
-            padding: EdgeInsets.only(left: wide ? 24 : 26, right: 12),
-            child: Row(
-              children: [
-                Icon(icon, color: color, size: 18),
-                if (wide) ...[
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: color,
-                        fontWeight: selected
-                            ? FontWeight.w700
-                            : FontWeight.w400,
-                      ),
-                    ),
-                  ),
-                  if (count != null)
-                    Text(
-                      '$count',
-                      style: TextStyle(color: color, fontSize: 12),
-                    ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-    return wide ? row : Tooltip(message: label, child: row);
-  }
-}
-
-/// The page-coloured tab: round on the left, flaring into the page on the
-/// right so menu and page read as one sheet.
-class _TabPainter extends CustomPainter {
-  const _TabPainter();
-  @override
-  void paint(Canvas canvas, Size size) {
-    const r = 14.0;
-    final w = size.width, h = size.height;
-    final path = Path()
-      ..moveTo(w, -r)
-      ..arcToPoint(Offset(w - r, 0), radius: const Radius.circular(r))
-      ..lineTo(r, 0)
-      ..arcToPoint(
-        const Offset(0, r),
-        radius: const Radius.circular(r),
-        clockwise: false,
-      )
-      ..lineTo(0, h - r)
-      ..arcToPoint(
-        Offset(r, h),
-        radius: const Radius.circular(r),
-        clockwise: false,
-      )
-      ..lineTo(w - r, h)
-      ..arcToPoint(Offset(w, h + r), radius: const Radius.circular(r))
-      ..close();
-    canvas.drawPath(path, Paint()..color = adminPaper);
-  }
-
-  @override
-  bool shouldRepaint(_TabPainter old) => false;
-}
-
-/// The same five pages as a floating bar on phones.
-class AdminBottomBar extends StatelessWidget {
-  const AdminBottomBar({
-    super.key,
-    required this.selected,
-    required this.onSelected,
-  });
-  final int selected;
-  final ValueChanged<int> onSelected;
-  @override
-  Widget build(BuildContext context) => SafeArea(
-    top: false,
-    minimum: const EdgeInsets.only(bottom: 12),
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: adminNavy,
-          borderRadius: BorderRadius.circular(24),
-          // Keeps the bar apart from a navy card passing behind it.
-          border: Border.all(
-            color: adminPaper,
-            width: 2,
-            strokeAlign: BorderSide.strokeAlignOutside,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: adminNavy.withValues(alpha: .28),
-              blurRadius: 24,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(7),
-          child: Row(
-            children: [
-              for (final (i, (id, label, icon)) in _menu.indexed)
-                Expanded(
-                  child: Semantics(
-                    button: true,
-                    selected: selected == i,
-                    label: label,
-                    excludeSemantics: true,
-                    child: GestureDetector(
-                      key: Key('admin-tab-$id'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => onSelected(i),
-                      child: AnimatedContainer(
-                        duration: _time(context, 220),
-                        height: 56,
-                        padding: const EdgeInsets.symmetric(horizontal: 3),
-                        decoration: BoxDecoration(
-                          color: selected == i
-                              ? adminPaper
-                              : adminPaper.withValues(alpha: 0),
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              icon,
-                              size: 21,
-                              color: selected == i ? adminNavy : _onNavyQuiet,
-                            ),
-                            const SizedBox(height: 2),
-                            Flexible(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  label,
-                                  // The bar has a fixed height; screen
-                                  // readers and icons carry the rest.
-                                  textScaler: _tight(context),
-                                  style: TextStyle(
-                                    color: selected == i
-                                        ? adminNavy
-                                        : _onNavyQuiet,
-                                    fontSize: 12,
-                                    fontWeight: selected == i
-                                        ? FontWeight.w700
-                                        : FontWeight.w400,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-}
+/// readers. Further classes share [adminOtherColor] instead of a repeated hue.
+const adminSeries = [brandIndigo, brandPink, brandOrange, successInk];
+const adminOtherColor = Color(0xFF9A927F);
 
 // ═════════════════════════════ Home ═════════════════════════════
 
@@ -429,18 +30,18 @@ List<_Group> _groups(SchoolSummary summary, WeeklyActivity? activity) {
   };
   // Colours go to the biggest classes, but the order stays the school's own.
   final named = classes.keys.where((k) => k != 'No class').toList();
-  if (named.length > _classColors.length) {
+  if (named.length > adminSeries.length) {
     final biggest = [...named]
       ..sort((a, b) {
         final c = classes[b]!.length.compareTo(classes[a]!.length);
         return c != 0 ? c : named.indexOf(a).compareTo(named.indexOf(b));
       });
-    final keep = biggest.take(_classColors.length).toSet();
+    final keep = biggest.take(adminSeries.length).toSet();
     named.retainWhere(keep.contains);
   }
   final groups = [
     for (final (i, k) in named.indexed)
-      _Group(k, _classColors[i], classes[k]!.length, perDay[k]!),
+      _Group(k, adminSeries[i], classes[k]!.length, perDay[k]!),
   ];
   // Everything else, sheets from students who have left included, so the
   // columns always add up to the total above them.
@@ -452,7 +53,7 @@ List<_Group> _groups(SchoolSummary summary, WeeklyActivity? activity) {
           groups.fold<int>(0, (s, g) => s + g.perDay[d]),
   ];
   if (restStudents > 0 || restPerDay.any((n) => n > 0)) {
-    groups.add(_Group('Others', _otherColor, restStudents, restPerDay));
+    groups.add(_Group('Others', adminOtherColor, restStudents, restPerDay));
   }
   return groups;
 }
@@ -489,7 +90,6 @@ class AdminOverview extends StatefulWidget {
 }
 
 class _AdminOverviewState extends State<AdminOverview> {
-  static const _maxWidth = 1260.0;
   final _attention = GlobalKey();
 
   void _showAttention() {
@@ -497,7 +97,7 @@ class _AdminOverviewState extends State<AdminOverview> {
     if (target != null) {
       Scrollable.ensureVisible(
         target,
-        duration: _time(context, 450),
+        duration: adminTime(context, 450),
         curve: Curves.easeOutCubic,
         alignment: .1,
       );
@@ -516,14 +116,14 @@ class _AdminOverviewState extends State<AdminOverview> {
               .length;
     final todo = <Widget>[
       if (summary.teachers.isEmpty)
-        _TodoRow(
+        AdminTodoRow(
           icon: Icons.co_present_rounded,
           title: 'Add your first teacher',
           subtitle: 'Teachers review the work students submit',
           onTap: w.onAddTeacher,
         ),
       if (summary.studentsWithoutFamily > 0)
-        _TodoRow(
+        AdminTodoRow(
           icon: Icons.link_rounded,
           title:
               '${plural(summary.studentsWithoutFamily, 'student')} '
@@ -532,13 +132,13 @@ class _AdminOverviewState extends State<AdminOverview> {
           onTap: w.onShowUnlinked,
         ),
       if ((w.pendingReviews ?? 0) > 0)
-        _TodoRow(
+        AdminTodoRow(
           icon: Icons.fact_check_rounded,
           title: '${plural(w.pendingReviews!, 'sheet')} waiting',
           subtitle: 'Teachers approve these in their app',
         ),
       if (quiet > 0)
-        _TodoRow(
+        AdminTodoRow(
           icon: Icons.school_rounded,
           title: '${plural(quiet, 'student')} quiet this week',
           subtitle: 'No sheet in the last 7 days',
@@ -546,23 +146,39 @@ class _AdminOverviewState extends State<AdminOverview> {
         ),
     ];
 
-    final sheets = _SheetsCard(
+    final sheets = AdminSheetsCard(
       activity: activity,
       failed: w.sheetsFailed,
-      groups: groups,
+      summary: summary,
     );
-    final active = _ActiveCard(
+    final active = AdminActiveCard(
       activity: activity,
       failed: w.sheetsFailed,
       summary: summary,
     );
     final progress = _ProgressCard(summary: summary, activity: activity);
-    final classes = _ClassesCard(
-      groups: groups,
-      total: summary.students.length,
-      onTap: w.onShowStudents,
+    final classes = AdminShareCard(
+      title: 'Students by class',
+      unit: 'student',
+      parts: [
+        for (final g in groups)
+          (label: g.label, color: g.color, value: g.students),
+      ],
+      empty: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'No students yet. Add the first one to see your classes here.',
+            style: TextStyle(color: adminQuiet),
+          ),
+          TextButton(
+            onPressed: w.onShowStudents,
+            child: const Text('Open students'),
+          ),
+        ],
+      ),
     );
-    final attention = _Panel(
+    final attention = AdminPanel(
       key: _attention,
       title: 'Needs attention',
       color: adminNavy,
@@ -570,7 +186,7 @@ class _AdminOverviewState extends State<AdminOverview> {
       child: Column(
         children: todo.isEmpty
             ? const [
-                _TodoRow(
+                AdminTodoRow(
                   icon: Icons.task_alt_rounded,
                   title: 'All caught up',
                   subtitle: 'Nothing needs you right now',
@@ -584,7 +200,9 @@ class _AdminOverviewState extends State<AdminOverview> {
               ],
       ),
     );
-    final top = summary.students.isEmpty ? null : _TopCard(summary: summary);
+    final top = summary.students.isEmpty
+        ? null
+        : AdminTopCard(summary: summary);
     final add = _AddCard(
       onStudent: w.onAddStudent,
       onTeacher: w.onAddTeacher,
@@ -592,222 +210,72 @@ class _AdminOverviewState extends State<AdminOverview> {
       onWebsite: w.onOpenWebsite,
     );
 
-    final media = MediaQuery.of(context);
-    final left = media.size.width >= adminMenuBreakpoint ? 16.0 : 12.0;
-    return LayoutBuilder(
-      builder: (context, box) {
-        // Large text needs the roomier arrangement sooner.
-        final room = box.maxWidth / media.textScaler.scale(1);
-        final rows = room >= 940
-            ? [
-                [(2, sheets), (1, active)],
-                [(1, progress), (1, classes), (1, attention)],
-                [if (top != null) (2, top), (1, add)],
-              ]
-            : room >= 600
-            ? [
-                [(3, sheets), (2, active)],
-                [(1, progress), (1, classes)],
-                [(1, attention), (1, top ?? add)],
-                if (top != null) [(1, add)],
-              ]
-            : [
-                for (final c in [
-                  sheets,
-                  active,
-                  attention,
-                  progress,
-                  classes,
-                  ?top,
-                  add,
-                ])
-                  [(1, c)],
-              ];
-        // Widths come from shared columns, so card edges line up between rows.
-        final inner = math.min(box.maxWidth - left - 12, _maxWidth);
-        double cardWidth(int span, int columns) =>
-            (inner - 10 * (columns - 1)) / columns * span + 10 * (span - 1);
-        return SingleChildScrollView(
-          key: const Key('admin-overview'),
-          padding: EdgeInsets.fromLTRB(
-            left,
-            media.padding.top + 12,
-            12,
-            media.padding.bottom + 14,
-          ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: _maxWidth),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _TopBar(
-                    title: '${greetingFor(DateTime.now())}, ${w.adminName}',
-                    subtitle: '${w.schoolName} · ${todayLabel(DateTime.now())}',
-                    notices: todo.length,
-                    roomy: room >= 600,
-                    onSearch: w.onShowStudents,
-                    onNotices: _showAttention,
-                    onAdd: w.onAddStudent,
-                  ),
-                  const SizedBox(height: 10),
-                  for (final (i, row) in rows.indexed)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: row.length == 1
-                          ? Reveal(index: i + 1, child: row.single.$2)
-                          : IntrinsicHeight(
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  for (final (j, (span, card))
-                                      in row.indexed) ...[
-                                    if (j > 0) const SizedBox(width: 10),
-                                    SizedBox(
-                                      width: cardWidth(
-                                        span,
-                                        row.fold(0, (n, c) => n + c.$1),
-                                      ),
-                                      child: Reveal(
-                                        index: i * 2 + j + 1,
-                                        child: card,
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                    ),
-                ],
-              ),
+    return AdminHome(
+      listKey: const Key('admin-overview'),
+      bar: (room) => AdminHomeBar(
+        title: '${greetingFor(DateTime.now())}, ${w.adminName}',
+        subtitle: '${w.schoolName} · ${todayLabel(DateTime.now())}',
+        actions: [
+          if (room >= 600)
+            IconButton.filled(
+              key: const Key('admin-search'),
+              onPressed: w.onShowStudents,
+              tooltip: 'Search students',
+              style: adminSquareButton,
+              icon: const Icon(Icons.search_rounded, size: 18),
+            ),
+          Badge(
+            isLabelVisible: todo.isNotEmpty,
+            label: Text('${todo.length}'),
+            backgroundColor: adminAmber,
+            textColor: adminNavy,
+            child: IconButton.filled(
+              key: const Key('admin-notices'),
+              onPressed: _showAttention,
+              tooltip: todo.isEmpty
+                  ? 'Needs attention'
+                  : 'Needs attention: ${plural(todo.length, 'thing')}',
+              style: adminSquareButton,
+              icon: const Icon(Icons.notifications_rounded, size: 18),
             ),
           ),
-        );
-      },
-    );
-  }
-}
-
-class _TopBar extends StatelessWidget {
-  const _TopBar({
-    required this.title,
-    required this.subtitle,
-    required this.notices,
-    required this.roomy,
-    required this.onSearch,
-    required this.onNotices,
-    required this.onAdd,
-  });
-  final String title, subtitle;
-  final int notices;
-  final bool roomy;
-  final VoidCallback onSearch, onNotices, onAdd;
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: displayStyle(20, color: adminNavy, height: 1.15),
+          if (room >= 600)
+            FilledButton.icon(
+              key: const Key('overview-add-student'),
+              onPressed: w.onAddStudent,
+              style: adminButton,
+              icon: const Icon(Icons.person_add_alt_1_rounded, size: 17),
+              label: const Text('Add student'),
             ),
-            const SizedBox(height: 3),
-            Text(subtitle, style: const TextStyle(color: adminQuiet)),
-          ],
-        ),
-      ),
-      const SizedBox(width: 10),
-      if (roomy) ...[
-        IconButton.filled(
-          key: const Key('admin-search'),
-          onPressed: onSearch,
-          tooltip: 'Search students',
-          style: _square,
-          icon: const Icon(Icons.search_rounded, size: 18),
-        ),
-        const SizedBox(width: 10),
-      ],
-      Badge(
-        isLabelVisible: notices > 0,
-        label: Text('$notices'),
-        backgroundColor: _amber,
-        textColor: adminNavy,
-        child: IconButton.filled(
-          key: const Key('admin-notices'),
-          onPressed: onNotices,
-          tooltip: notices == 0
-              ? 'Needs attention'
-              : 'Needs attention: ${plural(notices, 'thing')}',
-          style: _square,
-          icon: const Icon(Icons.notifications_rounded, size: 18),
-        ),
-      ),
-      if (roomy) ...[
-        const SizedBox(width: 10),
-        FilledButton.icon(
-          key: const Key('overview-add-student'),
-          onPressed: onAdd,
-          style: adminButton,
-          icon: const Icon(Icons.person_add_alt_1_rounded, size: 17),
-          label: const Text('Add student'),
-        ),
-      ],
-    ],
-  );
-
-  static final _square = IconButton.styleFrom(
-    backgroundColor: adminCard,
-    foregroundColor: adminNavy,
-    fixedSize: const Size(38, 38),
-    minimumSize: const Size(38, 38),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
-  );
-}
-
-/// A rounded card with a heading.
-class _Panel extends StatelessWidget {
-  const _Panel({
-    super.key,
-    required this.title,
-    required this.child,
-    this.trailing,
-    this.color = adminCard,
-    this.ink = adminNavy,
-  });
-  final String title;
-  final Widget child;
-  final Widget? trailing;
-  final Color color, ink;
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
-      color: color,
-      borderRadius: BorderRadius.circular(16),
-    ),
-    child: DefaultTextStyle.merge(
-      style: TextStyle(color: ink),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            runSpacing: 2,
-            children: [
-              Text(title, style: displayStyle(14.5, color: ink)),
-              ?trailing,
-            ],
-          ),
-          const SizedBox(height: 10),
-          child,
         ],
       ),
-    ),
-  );
+      rows: (room) => room >= 940
+          ? [
+              [(2, sheets), (1, active)],
+              [(1, progress), (1, classes), (1, attention)],
+              [if (top != null) (2, top), (1, add)],
+            ]
+          : room >= 600
+          ? [
+              [(3, sheets), (2, active)],
+              [(1, progress), (1, classes)],
+              [(1, attention), (1, top ?? add)],
+              if (top != null) [(1, add)],
+            ]
+          : [
+              for (final c in [
+                sheets,
+                active,
+                attention,
+                progress,
+                classes,
+                ?top,
+                add,
+              ])
+                [(1, c)],
+            ],
+    );
+  }
 }
 
 /// Shown inside a card while the school's sheets are on their way.
@@ -831,20 +299,23 @@ class _Waiting extends StatelessWidget {
 
 const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-class _SheetsCard extends StatelessWidget {
-  const _SheetsCard({
+/// The week's sheets, one column a day, split by class.
+class AdminSheetsCard extends StatelessWidget {
+  const AdminSheetsCard({
+    super.key,
     required this.activity,
     required this.failed,
-    required this.groups,
+    required this.summary,
   });
   final WeeklyActivity? activity;
   final bool failed;
-  final List<_Group> groups;
+  final SchoolSummary summary;
 
   @override
   Widget build(BuildContext context) {
     final a = activity;
-    return _Panel(
+    final groups = _groups(summary, a);
+    return AdminPanel(
       title: 'Sheets this week',
       trailing: a == null ? null : _Change(a),
       child: a == null
@@ -1023,7 +494,7 @@ class _Columns extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     child: Text(
                       d == 6 ? 'Today' : _days[activity.days[d].weekday - 1],
-                      textScaler: _tight(context),
+                      textScaler: adminTight(context),
                       style: TextStyle(
                         color: d == 6 ? adminNavy : adminQuiet,
                         fontSize: 12,
@@ -1062,7 +533,7 @@ class _Columns extends StatelessWidget {
             : null,
         child: TweenAnimationBuilder<double>(
           tween: Tween(begin: 0, end: 1),
-          duration: _time(context, 700 + d * 80),
+          duration: adminTime(context, 700 + d * 80),
           curve: Interval(d * .06, 1, curve: Curves.easeOutCubic),
           builder: (context, t, _) => Column(
             mainAxisSize: MainAxisSize.min,
@@ -1110,8 +581,10 @@ class _Columns extends StatelessWidget {
   }
 }
 
-class _ActiveCard extends StatelessWidget {
-  const _ActiveCard({
+/// The share of students who sent a sheet this week.
+class AdminActiveCard extends StatelessWidget {
+  const AdminActiveCard({
+    super.key,
     required this.activity,
     required this.failed,
     required this.summary,
@@ -1123,9 +596,9 @@ class _ActiveCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = activity;
     final students = summary.students;
-    return _Panel(
+    return AdminPanel(
       title: 'Active this week',
-      color: _amber,
+      color: adminAmber,
       child: a == null
           ? _Waiting(failed: failed, height: 200)
           : Column(
@@ -1152,7 +625,7 @@ class _ActiveCard extends StatelessWidget {
                   label: 'Sheets each day: ${a.perDay.join(', ')}',
                   child: TweenAnimationBuilder<double>(
                     tween: Tween(begin: 0, end: 1),
-                    duration: _time(context, 1300),
+                    duration: adminTime(context, 1300),
                     curve: const Interval(.2, 1, curve: Curves.easeOut),
                     builder: (context, t, _) => CustomPaint(
                       size: const Size.fromHeight(104),
@@ -1236,7 +709,7 @@ class _ProgressCard extends StatelessWidget {
       ('Active', active),
       ('Approved', all.where((s) => s.approved > 0).length),
     ];
-    return _Panel(
+    return AdminPanel(
       title: 'Student progress',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1262,7 +735,7 @@ class _ProgressCard extends StatelessWidget {
                           alignment: Alignment.centerLeft,
                           child: Text(
                             label,
-                            textScaler: _tight(context),
+                            textScaler: adminTight(context),
                             style: const TextStyle(
                               color: adminQuiet,
                               fontSize: 12,
@@ -1278,7 +751,7 @@ class _ProgressCard extends StatelessWidget {
           const SizedBox(height: 10),
           TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: 1),
-            duration: _time(context, 1100),
+            duration: adminTime(context, 1100),
             curve: const Interval(.2, 1, curve: Curves.easeOutCubic),
             builder: (context, t, _) => CustomPaint(
               size: const Size.fromHeight(92),
@@ -1327,29 +800,29 @@ class _BandPainter extends CustomPainter {
   bool shouldRepaint(_BandPainter old) => true;
 }
 
-class _ClassesCard extends StatelessWidget {
-  const _ClassesCard({
-    required this.groups,
-    required this.total,
-    required this.onTap,
+/// One share of a whole in an [AdminShareCard].
+typedef AdminPart = ({String label, Color color, int value});
+
+/// A ring showing how [parts] make up a whole, with its list beside it.
+class AdminShareCard extends StatelessWidget {
+  const AdminShareCard({
+    super.key,
+    required this.title,
+    required this.unit,
+    required this.parts,
+    required this.empty,
   });
-  final List<_Group> groups;
-  final int total;
-  final VoidCallback onTap;
+  final String title, unit;
+  final List<AdminPart> parts;
+
+  /// Shown while there is nothing to share out.
+  final Widget empty;
+  int get _total => parts.fold(0, (n, p) => n + p.value);
   @override
-  Widget build(BuildContext context) => _Panel(
-    title: 'Students by class',
-    child: total == 0
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'No students yet. Add the first one to see your classes here.',
-                style: TextStyle(color: adminQuiet),
-              ),
-              TextButton(onPressed: onTap, child: const Text('Open students')),
-            ],
-          )
+  Widget build(BuildContext context) => AdminPanel(
+    title: title,
+    child: _total == 0
+        ? empty
         : Row(
             children: [
               Flexible(
@@ -1360,10 +833,10 @@ class _ClassesCard extends StatelessWidget {
                     aspectRatio: 1,
                     child: TweenAnimationBuilder<double>(
                       tween: Tween(begin: 0, end: 1),
-                      duration: _time(context, 1200),
+                      duration: adminTime(context, 1200),
                       curve: const Interval(.2, 1, curve: Curves.easeOutCubic),
                       builder: (context, t, child) => CustomPaint(
-                        painter: _DonutPainter(groups, total, t),
+                        painter: _DonutPainter(parts, _total, t),
                         child: child,
                       ),
                       child: FractionallySizedBox(
@@ -1375,7 +848,7 @@ class _ClassesCard extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               CountUp(
-                                total,
+                                _total,
                                 style: displayStyle(
                                   28,
                                   color: adminNavy,
@@ -1383,7 +856,7 @@ class _ClassesCard extends StatelessWidget {
                                 ),
                               ),
                               Text(
-                                total == 1 ? 'student' : 'students',
+                                _total == 1 ? unit : '${unit}s',
                                 style: const TextStyle(fontSize: 12),
                               ),
                             ],
@@ -1399,7 +872,7 @@ class _ClassesCard extends StatelessWidget {
                 flex: 6,
                 child: Column(
                   children: [
-                    for (final g in groups.where((g) => g.students > 0))
+                    for (final g in parts.where((p) => p.value > 0))
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 3),
                         child: Row(
@@ -1414,7 +887,7 @@ class _ClassesCard extends StatelessWidget {
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              '${g.students}',
+                              '${g.value}',
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
                               ),
@@ -1431,20 +904,20 @@ class _ClassesCard extends StatelessWidget {
 }
 
 class _DonutPainter extends CustomPainter {
-  const _DonutPainter(this.groups, this.total, this.t);
-  final List<_Group> groups;
+  const _DonutPainter(this.parts, this.total, this.t);
+  final List<AdminPart> parts;
   final int total;
   final double t;
   @override
   void paint(Canvas canvas, Size size) {
     const stroke = 13.0;
     final ring = (Offset.zero & size).deflate(stroke / 2 + 2);
-    final parts = groups.where((g) => g.students > 0).toList();
+    final shown = parts.where((p) => p.value > 0).toList();
     // A small gap between classes; a single class closes the circle.
-    final gap = parts.length > 1 ? .045 : 0.0;
+    final gap = shown.length > 1 ? .045 : 0.0;
     var start = -math.pi / 2;
-    for (final g in parts) {
-      final sweep = g.students / total * math.pi * 2 * t;
+    for (final g in shown) {
+      final sweep = g.value / total * math.pi * 2 * t;
       canvas.drawArc(
         ring,
         start,
@@ -1461,75 +934,15 @@ class _DonutPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DonutPainter old) =>
-      old.t != t || old.groups != groups || old.total != total;
+      old.t != t || old.parts != parts || old.total != total;
 }
 
-class _TodoRow extends StatelessWidget {
-  const _TodoRow({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    this.onTap,
-  });
-  final IconData icon;
-  final String title, subtitle;
-  final VoidCallback? onTap;
-  @override
-  Widget build(BuildContext context) => Material(
-    type: MaterialType.transparency,
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7),
-        child: Row(
-          children: [
-            Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: .13),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, size: 16, color: Colors.white),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(color: _onNavyQuiet, fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-            if (onTap != null)
-              const Icon(
-                Icons.arrow_forward_rounded,
-                size: 20,
-                color: Colors.white,
-              ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-class _TopCard extends StatelessWidget {
-  const _TopCard({required this.summary});
+/// The five students with the most points.
+class AdminTopCard extends StatelessWidget {
+  const AdminTopCard({super.key, required this.summary});
   final SchoolSummary summary;
   @override
-  Widget build(BuildContext context) => _Panel(
+  Widget build(BuildContext context) => AdminPanel(
     title: 'Top students',
     trailing: Text(
       '${plural(summary.approvedChapters, 'chapter')} approved',
@@ -1548,7 +961,7 @@ class _TopCard extends StatelessWidget {
                   height: 24,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: i == 0 ? _amber : adminTone,
+                    color: i == 0 ? adminAmber : adminTone,
                     shape: BoxShape.circle,
                   ),
                   child: FittedBox(
@@ -1599,7 +1012,7 @@ class _AddCard extends StatelessWidget {
   });
   final VoidCallback onStudent, onTeacher, onFamily, onWebsite;
   @override
-  Widget build(BuildContext context) => _Panel(
+  Widget build(BuildContext context) => AdminPanel(
     title: 'Quick actions',
     child: Column(
       children: [

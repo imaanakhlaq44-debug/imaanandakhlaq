@@ -9,8 +9,8 @@ import 'entry_kind.dart';
 import 'screens/family_screen.dart';
 import 'screens/individual_space.dart';
 import 'screens/learner_shell.dart';
+import 'screens/super_admin_dashboard.dart';
 import 'screens/teacher_shell.dart';
-import 'screens/admin_web_screen.dart';
 import 'screens/admin_dashboard.dart';
 import 'screens/org_screens.dart';
 import 'update/app_update.dart';
@@ -259,10 +259,12 @@ class _AccountGateState extends State<AccountGate> {
         );
       }
       if (account.role == AccountRole.teacher) {
-        return TeacherShell(
-          repository: widget.repository,
-          account: account,
-          onChooseSection: widget.onChooseSection,
+        return FullWindow(
+          child: TeacherShell(
+            repository: widget.repository,
+            account: account,
+            onChooseSection: widget.onChooseSection,
+          ),
         );
       }
       if (account.role == AccountRole.schoolAdmin) {
@@ -283,11 +285,13 @@ class _AccountGateState extends State<AccountGate> {
           onSignOut: () => _logout(context),
         );
       }
-      // Platform (super) admins manage schools on the website.
-      return AdminWebScreen(
-        account: account,
-        onChooseSection: widget.onChooseSection,
-        onSignOut: () => _logout(context),
+      return FullWindow(
+        child: SuperAdminDashboard(
+          repository: widget.repository,
+          account: account,
+          onChooseSection: widget.onChooseSection,
+          onSignOut: () => _logout(context),
+        ),
       );
     },
   );

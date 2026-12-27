@@ -16,7 +16,12 @@ const teacher = Profile(
   schoolId: 'school-1',
 );
 
-const ayaan = RosterStudent(uid: 's1', name: 'Ayaan', classId: '3', points: 120);
+const ayaan = RosterStudent(
+  uid: 's1',
+  name: 'Ayaan',
+  classId: '3',
+  points: 120,
+);
 const hira = RosterStudent(
   uid: 's2',
   name: 'Hira',
@@ -164,8 +169,7 @@ void main() {
           theme: appTheme(),
           home: Navigator(
             onGenerateRoute: (_) => MaterialPageRoute<void>(
-              builder: (_) =>
-                  TeacherShell(repository: repo, account: teacher),
+              builder: (_) => TeacherShell(repository: repo, account: teacher),
             ),
           ),
         ),
@@ -176,7 +180,7 @@ void main() {
 
     testWidgets('shows the queue and approves a sheet', (tester) async {
       final repo = await pump(tester);
-      expect(find.text('Teacher workspace'), findsOneWidget);
+      expect(find.byKey(const Key('teacher-reviews')), findsOneWidget);
       expect(find.text('1 sheet is waiting for your review.'), findsOneWidget);
       expect(find.text('The Farm and the Brave Sister'), findsOneWidget);
       await tester.tap(find.byKey(const Key('review-s1_b1_c1')));
@@ -193,9 +197,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('sending back needs a note and a confirmation', (
-      tester,
-    ) async {
+    testWidgets('sending back needs a note and a confirmation', (tester) async {
       final repo = await pump(tester);
       await tester.tap(find.byKey(const Key('review-s1_b1_c1')));
       await tester.pumpAndSettle();
@@ -232,11 +234,11 @@ void main() {
       expect(find.byKey(const Key('teacher-student-s1')), findsOneWidget);
       expect(find.byKey(const Key('teacher-student-s2')), findsOneWidget);
       expect(find.text('120 pts'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('teacher-filter-3')));
+      await tester.tap(find.byKey(const Key('filter-3')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('teacher-student-s1')), findsOneWidget);
       expect(find.byKey(const Key('teacher-student-s2')), findsNothing);
-      await tester.tap(find.byKey(const Key('teacher-filter-')));
+      await tester.tap(find.byKey(const Key('filter-')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'hir');
       await tester.pumpAndSettle();

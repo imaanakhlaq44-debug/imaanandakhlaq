@@ -198,7 +198,7 @@ void main() {
           expect(find.byKey(const Key('login')), findsOneWidget);
         }
         if (entry.value == 'teacher') {
-          expect(find.text('Teacher workspace'), findsOneWidget);
+          expect(find.byKey(const Key('teacher-reviews')), findsOneWidget);
         }
         if (entry.value == 'admin') {
           expect(find.text('Needs attention'), findsOneWidget);
@@ -267,7 +267,7 @@ void main() {
         );
         expect(find.byKey(const Key('org-dashboard')), findsNothing);
         expect(find.byKey(const Key('admin-dashboard')), findsNothing);
-        expect(find.text('Schools and organisations'), findsNothing);
+        expect(find.byKey(const Key('super-admin-dashboard')), findsNothing);
       }
       expect(tester.takeException(), isNull);
     },

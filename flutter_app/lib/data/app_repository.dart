@@ -8,6 +8,7 @@ import '../domain.dart';
 import '../teacher_domain.dart';
 import '../admin_domain.dart';
 import '../org_domain.dart';
+import '../platform_domain.dart';
 import 'registration.dart';
 
 /// Sign in with Apple is offered on iPhone, where App Review requires it
@@ -58,6 +59,14 @@ abstract class AppRepository {
     required bool approve,
     required String note,
   });
+
+  // ── Platform admin ──
+
+  /// Every school and organisation. Platform (super) admin only.
+  Future<PlatformData> platformOverview();
+
+  /// Approves a waiting school; the same step opens a school's photo wall.
+  Future<void> approveSchool(String schoolId);
 
   // ── Organisations (ORG_PORTAL_PLAN.md) ──
 
@@ -190,6 +199,39 @@ class FirebaseRepository implements AppRepository {
         .httpsCallable(name)
         .call<Map<String, dynamic>>(data);
     return Map<String, dynamic>.from(result.data);
+  }
+
+  @override
+  Future<PlatformData> platformOverview() async {
+    Future<List<(String, Map<String, dynamic>)>> all(String name) async => [
+      for (final doc in (await db.collection(name).get()).docs)
+        (doc.id, doc.data()),
+    ];
+    // Organisations come from a Cloud Function; the schools still show when
+    // it fails.
+    Future<List<PlatformOrg>?> orgs() async {
+      try {
+        final result = await _call('listOrgs', {});
+        return [
+          for (final o in (result['orgs'] as List? ?? const []))
+            if (o is Map) PlatformOrg.fromMap(Map<String, dynamic>.from(o)),
+        ];
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final (schools, users, list) = await (
+      all('schools'),
+      all('users'),
+      orgs(),
+    ).wait;
+    return PlatformData.from(schools: schools, users: users, orgs: list);
+  }
+
+  @override
+  Future<void> approveSchool(String schoolId) async {
+    await _call('approveSchool', {'school_id': schoolId, 'approved': true});
   }
 
   @override

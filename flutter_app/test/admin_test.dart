@@ -6,7 +6,7 @@ import 'package:imaan_akhlaq/admin_domain.dart';
 import 'package:imaan_akhlaq/app_theme.dart';
 import 'package:imaan_akhlaq/domain.dart';
 import 'package:imaan_akhlaq/screens/admin_dashboard.dart';
-import 'package:imaan_akhlaq/screens/admin_overview.dart';
+import 'package:imaan_akhlaq/screens/admin_shell.dart';
 import 'package:imaan_akhlaq/screens/ui_kit.dart' show avatarInitial;
 import 'app_test.dart' show FakeRepository, viewport;
 

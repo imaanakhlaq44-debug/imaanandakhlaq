@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'admin_overview.dart';
+import 'admin_shell.dart';
 import 'ui_kit.dart';
 
 /// Wide enough for a table with its own column for every fact. Narrower
@@ -31,6 +31,8 @@ class AdminListPage extends StatelessWidget {
     this.addLabel,
     this.onAdd,
     this.empty,
+    this.lead,
+    this.onBack,
   });
   final Key listKey;
   final String title;
@@ -53,6 +55,12 @@ class AdminListPage extends StatelessWidget {
 
   /// Shown in the card instead of rows.
   final Widget? empty;
+
+  /// Scrolls with the list, above its card.
+  final Widget? lead;
+
+  /// Puts a back button before the title.
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -116,6 +124,10 @@ class AdminListPage extends StatelessWidget {
             children: [
               Row(
                 children: [
+                  if (onBack != null) ...[
+                    AdminBack(onBack!),
+                    const SizedBox(width: 4),
+                  ],
                   if (oneLine && segments != null) ...[
                     heading,
                     const SizedBox(width: 14),
@@ -146,8 +158,17 @@ class AdminListPage extends StatelessWidget {
                   child: ListView.builder(
                     key: listKey,
                     padding: EdgeInsets.only(bottom: media.padding.bottom + 14),
-                    itemCount: empty != null ? 1 : rowCount + 1,
-                    itemBuilder: (context, i) {
+                    itemCount:
+                        (lead == null ? 0 : 1) +
+                        (empty != null ? 1 : rowCount + 1),
+                    itemBuilder: (context, index) {
+                      if (lead != null && index == 0) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: lead,
+                        );
+                      }
+                      final i = lead == null ? index : index - 1;
                       if (empty != null) {
                         return Container(
                           padding: const EdgeInsets.only(bottom: 32),
@@ -159,12 +180,17 @@ class AdminListPage extends StatelessWidget {
                         );
                       }
                       if (i == 0) {
-                        return table
-                            ? _Header(columns)
-                            : const ColoredBox(
-                                color: adminCard,
-                                child: SizedBox(height: 4),
-                              );
+                        return ClipRRect(
+                          borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(16),
+                          ),
+                          child: table
+                              ? _Header(columns)
+                              : const ColoredBox(
+                                  color: adminCard,
+                                  child: SizedBox(height: 4),
+                                ),
+                        );
                       }
                       return Material(
                         color: adminCard,
@@ -195,6 +221,18 @@ class AdminListPage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The back button of a page opened from a dashboard.
+class AdminBack extends StatelessWidget {
+  const AdminBack(this.onPressed, {super.key});
+  final VoidCallback onPressed;
+  @override
+  Widget build(BuildContext context) => AdminRowAction(
+    icon: Icons.arrow_back_rounded,
+    tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+    onPressed: onPressed,
+  );
 }
 
 /// The dashboard's small dark button.
@@ -489,7 +527,7 @@ class AdminRowAction extends StatelessWidget {
   });
   final IconData icon;
   final String tooltip;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
   final Color color;
   @override
   Widget build(BuildContext context) => IconButton(
@@ -501,6 +539,6 @@ class AdminRowAction extends StatelessWidget {
       fixedSize: const Size(40, 40),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     ),
-    icon: Icon(icon, size: 17, color: color),
+    icon: Icon(icon, size: 17, color: onPressed == null ? adminQuiet : color),
   );
 }

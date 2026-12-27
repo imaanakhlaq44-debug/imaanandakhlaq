@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'admin_lists.dart';
-import 'admin_overview.dart';
+import 'admin_shell.dart';
 import 'ui_kit.dart';
 
 /// The school dashboard's plain text is a size smaller than the rest of the
@@ -302,3 +302,46 @@ class AdminCopyRow extends StatelessWidget {
     ),
   );
 }
+
+/// Asks before something that matters; true only when [action] was pressed.
+Future<bool> adminConfirm(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String action,
+  required IconData icon,
+  Color color = adminNavy,
+  Key actionKey = const Key('admin-confirm'),
+}) async =>
+    await showAdminCard<bool>(
+      context,
+      builder: (context) => AdminWindow(
+        title: title,
+        subtitle: message,
+        leading: AdminBadge(icon, color: color),
+        canClose: false,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  style: adminQuietButton,
+                  child: const Text('Cancel'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton(
+                  key: actionKey,
+                  style: adminWideButton(color),
+                  onPressed: () => Navigator.pop(context, true),
+                  child: Text(action, textAlign: TextAlign.center),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ) ??
+    false;

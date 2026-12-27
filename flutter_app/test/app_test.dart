@@ -12,6 +12,7 @@ import 'package:imaan_akhlaq/domain.dart';
 import 'package:imaan_akhlaq/teacher_domain.dart';
 import 'package:imaan_akhlaq/admin_domain.dart';
 import 'package:imaan_akhlaq/org_domain.dart';
+import 'package:imaan_akhlaq/platform_domain.dart';
 import 'package:imaan_akhlaq/data/catalog.dart';
 import 'package:imaan_akhlaq/screens/learning_experience.dart';
 import 'package:imaan_akhlaq/data/registration.dart';
@@ -51,6 +52,17 @@ class FakeRepository implements AppRepository {
 
   /// Holds back [createTeacher]'s answer until completed.
   Completer<void>? adminHold;
+  PlatformData platform = const PlatformData(schools: [], orgs: []);
+  bool failPlatform = false;
+  @override
+  Future<PlatformData> platformOverview() async {
+    if (failPlatform) throw StateError('offline');
+    return platform;
+  }
+
+  @override
+  Future<void> approveSchool(String schoolId) async =>
+      adminCalls.add('approveSchool:$schoolId');
   @override
   Stream<List<SchoolMember>> schoolMembers(String schoolId) =>
       Stream.value(members);
