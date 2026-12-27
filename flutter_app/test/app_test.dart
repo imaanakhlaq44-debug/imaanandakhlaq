@@ -48,6 +48,9 @@ class FakeRepository implements AppRepository {
   final reviews = <(String, bool, String)>[];
   List<SchoolMember> members = const [];
   final adminCalls = <String>[];
+
+  /// Holds back [createTeacher]'s answer until completed.
+  Completer<void>? adminHold;
   @override
   Stream<List<SchoolMember>> schoolMembers(String schoolId) =>
       Stream.value(members);
@@ -58,6 +61,7 @@ class FakeRepository implements AppRepository {
     String classId = '',
   }) async {
     adminCalls.add('createTeacher:$name:$classId');
+    await adminHold?.future;
     return Handover(
       name: name,
       username: 'TCH-NEW01',

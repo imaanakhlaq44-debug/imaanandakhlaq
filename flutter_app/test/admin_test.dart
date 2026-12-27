@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -351,6 +352,38 @@ void main() {
       await tapKey(tester, 'remove-teacher-t1');
       await tapKey(tester, 'admin-confirm');
       expect(repo.adminCalls, ['resetTeacher:t1', 'deleteTeacher:t1']);
+    });
+
+    testWidgets('a form stays open until the new login has arrived', (
+      tester,
+    ) async {
+      for (final size in const [Size(390, 844), Size(1366, 768)]) {
+        final repo = await pump(tester, size: size);
+        final hold = repo.adminHold = Completer<void>();
+        await tapKey(tester, 'admin-tab-teachers');
+        await tapKey(tester, 'add-teacher');
+        // Phones get a sheet, computers a card.
+        expect(
+          find.byType(Dialog),
+          size.width > 760 ? findsOneWidget : findsNothing,
+        );
+        await tester.enterText(find.byKey(const Key('teacher-name')), 'Mr Ali');
+        await tester.tap(find.byKey(const Key('admin-form-submit')));
+        await tester.pump();
+        await tester.tap(find.byTooltip('Close'));
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byKey(const Key('teacher-name')), findsOneWidget);
+        hold.complete();
+        await tester.pumpAndSettle();
+        expect(find.text('ABCD-EFGH'), findsOneWidget);
+        await tapKey(tester, 'handover-done');
+        // Idle forms close as usual.
+        await tapKey(tester, 'add-teacher');
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('teacher-name')), findsNothing);
+      }
     });
 
     testWidgets('families show their children and add a family', (

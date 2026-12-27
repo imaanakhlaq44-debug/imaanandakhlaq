@@ -9,6 +9,7 @@ import '../domain.dart';
 import '../teacher_domain.dart';
 import 'admin_lists.dart';
 import 'admin_overview.dart';
+import 'admin_windows.dart';
 import 'admin_web_screen.dart' show adminDashboardUrl;
 import 'entry_screens.dart' show BrandLogoRing, brandCream;
 import 'org_screens.dart' show ChildLoginsScreen;
@@ -180,7 +181,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
               return AnnotatedRegion<SystemUiOverlayStyle>(
                 value: SystemUiOverlayStyle.dark,
                 child: Theme(
-                  data: _compact(Theme.of(context)),
+                  data: adminTheme(Theme.of(context)),
                   child: Scaffold(
                     key: const Key('admin-dashboard'),
                     backgroundColor: adminPaper,
@@ -208,16 +209,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
           ),
     );
   }
-
-  /// The dashboard's plain text is one size smaller than the rest of the app.
-  static ThemeData _compact(ThemeData theme) => theme.copyWith(
-    textTheme: theme.textTheme.copyWith(
-      bodyMedium: theme.textTheme.bodyMedium?.copyWith(
-        fontSize: 13,
-        height: 1.3,
-      ),
-    ),
-  );
 
   void _openChildLogins(BuildContext context) => Navigator.of(context).push(
     MaterialPageRoute<void>(
@@ -793,7 +784,6 @@ class _Actions {
       title: 'Add student',
       subtitle: 'They appear in their class straight away.',
       icon: Icons.person_add_alt_1_rounded,
-      color: brandPink,
       action: 'Add student',
       form: form,
       fields: (setSheet) => [
@@ -802,18 +792,14 @@ class _Actions {
           controller: name,
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.next,
-          decoration: formField('Student name', icon: Icons.person_rounded),
+          decoration: adminField('Student name'),
           validator: (v) => validateName(v, 'student'),
         ),
         const SizedBox(height: 12),
         TextFormField(
           key: const Key('student-class'),
           controller: klass,
-          decoration: formField(
-            'Class',
-            hint: 'e.g. 3 or 4-B',
-            icon: Icons.meeting_room_rounded,
-          ),
+          decoration: adminField('Class', hint: 'e.g. 3 or 4-B'),
           validator: (v) =>
               (v ?? '').trim().length > 40 ? 'Keep the class short.' : null,
         ),
@@ -821,10 +807,10 @@ class _Actions {
         DropdownButtonFormField<String>(
           initialValue: familyUid,
           isExpanded: true,
-          decoration: formField(
-            'Family (optional)',
-            icon: Icons.family_restroom_rounded,
-          ),
+          dropdownColor: adminCard,
+          borderRadius: BorderRadius.circular(11),
+          menuMaxHeight: 320,
+          decoration: adminField('Family (optional)'),
           items: [
             const DropdownMenuItem(value: null, child: Text('No family yet')),
             for (final f in summary.families)
@@ -832,7 +818,7 @@ class _Actions {
           ],
           onChanged: (v) => setSheet(() => familyUid = v),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
       ],
       submit: () => repository.createStudent(
         name: name.text,
@@ -862,7 +848,6 @@ class _Actions {
       title: 'Add teacher',
       subtitle: 'We create their login. You hand it over.',
       icon: Icons.co_present_rounded,
-      color: brandIndigo,
       action: 'Create teacher login',
       form: form,
       fields: (_) => [
@@ -871,7 +856,7 @@ class _Actions {
           controller: name,
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.next,
-          decoration: formField('Teacher name', icon: Icons.person_rounded),
+          decoration: adminField('Teacher name'),
           validator: (v) => validateName(v, "teacher's"),
         ),
         const SizedBox(height: 12),
@@ -879,19 +864,15 @@ class _Actions {
           controller: phone,
           keyboardType: TextInputType.phone,
           textInputAction: TextInputAction.next,
-          decoration: formField('Phone (optional)', icon: Icons.phone_rounded),
+          decoration: adminField('Phone (optional)'),
           validator: validatePhone,
         ),
         const SizedBox(height: 12),
         TextFormField(
           controller: klass,
-          decoration: formField(
-            'Class (optional)',
-            hint: 'e.g. 3',
-            icon: Icons.meeting_room_rounded,
-          ),
+          decoration: adminField('Class (optional)', hint: 'e.g. 3'),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
       ],
       submit: () => repository.createTeacher(
         name: name.text,
@@ -910,7 +891,6 @@ class _Actions {
       title: 'Add family',
       subtitle: 'One login per home, for every child in it.',
       icon: Icons.family_restroom_rounded,
-      color: brandOrange,
       action: 'Create family login',
       form: form,
       fields: (_) => [
@@ -919,24 +899,17 @@ class _Actions {
           controller: name,
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.next,
-          decoration: formField(
-            'Family name',
-            hint: 'e.g. Ahmad Family',
-            icon: Icons.family_restroom_rounded,
-          ),
+          decoration: adminField('Family name', hint: 'e.g. Ahmad Family'),
           validator: (v) => validateName(v, 'family'),
         ),
         const SizedBox(height: 12),
         TextFormField(
           controller: phone,
           keyboardType: TextInputType.phone,
-          decoration: formField(
-            'Parent phone (optional)',
-            icon: Icons.phone_rounded,
-          ),
+          decoration: adminField('Parent phone (optional)'),
           validator: validatePhone,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
       ],
       submit: () => repository.createFamily(name: name.text, phone: phone.text),
     );
@@ -957,7 +930,7 @@ class _Actions {
           'The old one stops working.',
       action: 'Reset',
       icon: Icons.key_rounded,
-      color: brandNavy,
+      color: adminNavy,
     )) {
       return;
     }
@@ -988,94 +961,56 @@ class _Actions {
     }
   }
 
-  Future<void> studentDetails(SchoolMember s) => showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: Colors.white,
-    isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-    ),
-    builder: (sheet) {
-      final family = summary.families
-          .where((f) => f.uid == s.familyUid)
-          .firstOrNull;
-      return SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const _Grabber(),
-              const SizedBox(height: 16),
-              Center(child: NameAvatar(s.name, size: 72)),
-              const SizedBox(height: 10),
-              Text(
-                s.name,
-                textAlign: TextAlign.center,
-                style: displayStyle(21),
-              ),
-              Text(
-                family == null
-                    ? s.classLabel
-                    : '${s.classLabel} · ${family.name}',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: mutedInk),
-              ),
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  _MiniStat('${s.points}', 'Points', brandOrange),
-                  const SizedBox(width: 10),
-                  _MiniStat('${s.approved}', 'Approved', successInk),
-                  const SizedBox(width: 10),
-                  _MiniStat('${s.completed}', 'Done', brandPink),
-                ],
-              ),
-              const SizedBox(height: 18),
-              if (s.familyUid.isEmpty)
-                FilledButton.icon(
-                  key: const Key('attach-family'),
-                  onPressed: () {
-                    Navigator.pop(sheet);
-                    _attach(s);
-                  },
-                  style: FilledButton.styleFrom(
-                    backgroundColor: brandOrange,
-                    minimumSize: const Size.fromHeight(52),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  icon: const Icon(Icons.link_rounded),
-                  label: const Text('Link to a family'),
-                )
-              else
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: successInk.withValues(alpha: .08),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.check_circle_rounded, color: successInk),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Linked to a family. Parents can follow '
-                          'progress in their app.',
-                          style: TextStyle(color: Color(0xFF1C5E40)),
-                        ),
-                      ),
-                    ],
+  Future<void> studentDetails(SchoolMember s) {
+    final family = summary.families
+        .where((f) => f.uid == s.familyUid)
+        .firstOrNull;
+    return showAdminWindow<void>(
+      context,
+      builder: (window) => AdminWindow(
+        title: s.name,
+        subtitle: family == null
+            ? s.classLabel
+            : '${s.classLabel} · ${family.name}',
+        children: [
+          AdminFigures([
+            ('Points', '${s.points}'),
+            ('Approved', '${s.approved}'),
+            ('Done', '${s.completed}'),
+          ]),
+          const SizedBox(height: 14),
+          if (s.familyUid.isEmpty) ...[
+            const AdminFact('No family linked yet', warn: true),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              key: const Key('attach-family'),
+              onPressed: () {
+                Navigator.pop(window);
+                _attach(s);
+              },
+              style: adminWideButton(),
+              icon: const Icon(Icons.link_rounded, size: 17),
+              label: const Text('Link to a family'),
+            ),
+          ] else
+            const Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.check_circle_rounded, size: 17, color: successInk),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Linked to a family. Parents can follow progress in '
+                    'their app.',
+                    style: TextStyle(color: adminNavy),
                   ),
                 ),
-            ],
-          ),
-        ),
-      );
-    },
-  );
+              ],
+            ),
+        ],
+      ),
+    );
+  }
 
   Future<void> _attach(SchoolMember student) async {
     final families = summary.families;
@@ -1083,50 +1018,55 @@ class _Actions {
       showMessage(context, 'Add a family first, in the Families tab.');
       return;
     }
-    final family = await showModalBottomSheet<SchoolMember>(
-      context: context,
-      backgroundColor: Colors.white,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (sheet) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(sheet).height * .7,
-          ),
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
-            children: [
-              const _Grabber(),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                child: Text(
-                  'Link ${student.name} to…',
-                  style: displayStyle(19),
-                ),
+    final family = await showAdminWindow<SchoolMember>(
+      context,
+      builder: (window) => ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(window).height * .7,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+              child: AdminWindowTitle(
+                title: 'Link ${student.name} to…',
+                subtitle: 'Choose the family',
               ),
-              for (final f in families)
-                ListTile(
-                  key: Key('pick-family-${f.uid}'),
-                  leading: NameAvatar(
-                    f.name,
-                    size: 38,
-                    colors: const [brandOrange, Color(0xFFF2B05A)],
-                  ),
-                  title: Text(
-                    f.name,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  subtitle: Text(
-                    '${f.username} · '
-                    '${plural(summary.childrenOf(f.uid).length, 'child', 'children')}',
-                  ),
-                  onTap: () => Navigator.pop(sheet, f),
-                ),
-            ],
-          ),
+            ),
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                padding: const EdgeInsets.only(bottom: 8),
+                itemCount: families.length,
+                itemBuilder: (context, i) {
+                  final f = families[i];
+                  final kids = summary.childrenOf(f.uid).length;
+                  return InkWell(
+                    key: Key('pick-family-${f.uid}'),
+                    onTap: () => Navigator.pop(window, f),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 7,
+                      ),
+                      decoration: const BoxDecoration(
+                        border: Border(top: BorderSide(color: adminHairline)),
+                      ),
+                      child: AdminPerson(
+                        f.name,
+                        below: AdminFact(
+                          '${f.username} · '
+                          '${plural(kids, 'child', 'children')}',
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -1158,63 +1098,26 @@ class _Actions {
     required String message,
     required List<(String, String)> rows,
     Key? doneKey,
-  }) => showDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (context) => Dialog(
+  }) => showAdminCard<void>(
+    context,
+    mustAnswer: true,
+    builder: (context) => AdminWindow(
       key: key,
-      backgroundColor: Colors.white,
-      insetPadding: const EdgeInsets.all(20),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(22, 26, 22, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 68,
-                height: 68,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: successInk.withValues(alpha: .12),
-                ),
-                child: const Icon(
-                  Icons.check_rounded,
-                  color: successInk,
-                  size: 38,
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(title, textAlign: TextAlign.center, style: displayStyle(21)),
-            const SizedBox(height: 6),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: mutedInk, height: 1.4),
-            ),
-            const SizedBox(height: 18),
-            for (final (label, value) in rows) ...[
-              _CopyRow(label: label, value: value),
-              const SizedBox(height: 10),
-            ],
-            const SizedBox(height: 6),
-            FilledButton(
-              key: doneKey,
-              onPressed: () => Navigator.pop(context),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(52),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-              child: const Text('Done'),
-            ),
-          ],
+      title: title,
+      subtitle: message,
+      leading: const AdminBadge(Icons.check_rounded, color: successInk),
+      canClose: false,
+      children: [
+        for (final (label, value) in rows)
+          AdminCopyRow(label: label, value: value),
+        const SizedBox(height: 6),
+        FilledButton(
+          key: doneKey,
+          onPressed: () => Navigator.pop(context),
+          style: adminWideButton(),
+          child: const Text('Done'),
         ),
-      ),
+      ],
     ),
   );
 
@@ -1225,75 +1128,35 @@ class _Actions {
     required IconData icon,
     required Color color,
   }) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (context) => Dialog(
-          backgroundColor: Colors.white,
-          insetPadding: const EdgeInsets.all(24),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(22, 24, 22, 18),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+      await showAdminCard<bool>(
+        context,
+        builder: (context) => AdminWindow(
+          title: title,
+          subtitle: message,
+          leading: AdminBadge(icon, color: color),
+          canClose: false,
+          children: [
+            Row(
               children: [
-                Center(
-                  child: Container(
-                    width: 60,
-                    height: 60,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: color.withValues(alpha: .12),
-                    ),
-                    child: Icon(icon, color: color, size: 30),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    style: adminQuietButton,
+                    child: const Text('Cancel'),
                   ),
                 ),
-                const SizedBox(height: 14),
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: displayStyle(19),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  message,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: mutedInk, height: 1.4),
-                ),
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.pop(context, false),
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(48),
-                        ),
-                        child: const Text('Cancel'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: FilledButton(
-                        key: const Key('admin-confirm'),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: color,
-                          minimumSize: const Size.fromHeight(48),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                        onPressed: () => Navigator.pop(context, true),
-                        child: Text(action),
-                      ),
-                    ),
-                  ],
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton(
+                    key: const Key('admin-confirm'),
+                    style: adminWideButton(color),
+                    onPressed: () => Navigator.pop(context, true),
+                    child: Text(action),
+                  ),
                 ),
               ],
             ),
-          ),
+          ],
         ),
       ) ??
       false;
@@ -1302,7 +1165,8 @@ class _Actions {
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator()),
+      builder: (_) =>
+          const Center(child: CircularProgressIndicator(color: adminCard)),
     );
     try {
       final result = await task();
@@ -1318,215 +1182,74 @@ class _Actions {
   }
 }
 
-class _Grabber extends StatelessWidget {
-  const _Grabber();
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Container(
-      width: 42,
-      height: 4,
-      decoration: BoxDecoration(
-        color: lineColor,
-        borderRadius: BorderRadius.circular(4),
-      ),
-    ),
-  );
-}
-
-class _MiniStat extends StatelessWidget {
-  const _MiniStat(this.value, this.label, this.color);
-  final String value, label;
-  final Color color;
-  @override
-  Widget build(BuildContext context) => Expanded(
-    child: Container(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: .08),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: TextStyle(
-              color: color,
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          Text(label, style: const TextStyle(color: mutedInk, fontSize: 12.5)),
-        ],
-      ),
-    ),
-  );
-}
-
-class _CopyRow extends StatelessWidget {
-  const _CopyRow({required this.label, required this.value});
-  final String label, value;
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.fromLTRB(14, 8, 4, 8),
-    decoration: BoxDecoration(
-      color: brandCream,
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: lineColor),
-    ),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(color: mutedInk, fontSize: 12),
-              ),
-              SelectableText(
-                value,
-                style: const TextStyle(
-                  color: brandNavy,
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: .6,
-                ),
-              ),
-            ],
-          ),
-        ),
-        IconButton(
-          tooltip: 'Copy $label',
-          onPressed: () async {
-            await Clipboard.setData(ClipboardData(text: value));
-            if (context.mounted) showMessage(context, '$label copied.');
-          },
-          icon: const Icon(Icons.copy_rounded, color: brandPink),
-        ),
-      ],
-    ),
-  );
-}
-
-/// Bottom sheet with a form; returns what [submit] returns, or null.
+/// Window with a form; returns what [submit] returns, or null.
 Future<T?> _formSheet<T>(
   BuildContext context, {
   required String title,
   required String subtitle,
   required IconData icon,
-  required Color color,
   required String action,
   required List<Widget> Function(StateSetter) fields,
   required GlobalKey<FormState> form,
   required Future<T> Function() submit,
-}) => showModalBottomSheet<T>(
-  context: context,
-  isScrollControlled: true,
-  backgroundColor: Colors.white,
-  shape: const RoundedRectangleBorder(
-    borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-  ),
-  builder: (context) {
-    var busy = false;
-    String? error;
-    return StatefulBuilder(
-      builder: (context, setSheet) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
-        ),
-        child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-            child: Form(
-              key: form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const _Grabber(),
-                  const SizedBox(height: 18),
-                  Row(
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: color.withValues(alpha: .12),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Icon(icon, color: color),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(title, style: displayStyle(21)),
-                            Text(
-                              subtitle,
-                              style: const TextStyle(color: mutedInk),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  ...fields(setSheet),
-                  if (error != null)
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: dangerInk.withValues(alpha: .07),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        error!,
-                        style: const TextStyle(color: dangerInk),
-                      ),
-                    ),
-                  FilledButton(
-                    key: const Key('admin-form-submit'),
-                    onPressed: busy
-                        ? null
-                        : () async {
-                            if (!form.currentState!.validate()) return;
-                            setSheet(() {
-                              busy = true;
-                              error = null;
-                            });
-                            try {
-                              final result = await submit();
-                              if (context.mounted) {
-                                Navigator.pop(context, result);
-                              }
-                            } catch (e) {
-                              setSheet(() {
-                                busy = false;
-                                error = adminError(e);
-                              });
-                            }
-                          },
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(54),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                    child: busy
-                        ? const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(action),
-                  ),
-                ],
+}) {
+  var busy = false;
+  String? error;
+  return showAdminWindow<T>(
+    context,
+    canDrag: false,
+    builder: (context) => StatefulBuilder(
+      // Closing mid-way would lose a new login's only look at its password.
+      builder: (context, setSheet) => PopScope(
+        canPop: !busy,
+        child: Form(
+          key: form,
+          child: AdminWindow(
+            title: title,
+            subtitle: subtitle,
+            leading: AdminBadge(icon),
+            children: [
+              ...fields(setSheet),
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(error!, style: const TextStyle(color: dangerInk)),
+                ),
+              FilledButton(
+                key: const Key('admin-form-submit'),
+                onPressed: busy
+                    ? null
+                    : () async {
+                        if (!form.currentState!.validate()) return;
+                        setSheet(() {
+                          busy = true;
+                          error = null;
+                        });
+                        try {
+                          final result = await submit();
+                          if (context.mounted) Navigator.pop(context, result);
+                        } catch (e) {
+                          // The window may have been closed meanwhile.
+                          if (!context.mounted) return;
+                          setSheet(() {
+                            busy = false;
+                            error = adminError(e);
+                          });
+                        }
+                      },
+                style: adminWideButton(),
+                child: busy
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(action),
               ),
-            ),
+            ],
           ),
         ),
       ),
-    );
-  },
-);
+    ),
+  );
+}
