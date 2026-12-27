@@ -1,5 +1,5 @@
 /// Children's Ramadan: 15 days before Ramadan and its 30 days, for ages 6–12.
-/// Content: assets/data/courses/ramadan-kids.json, made by
+/// Content: assets/data/ramadan-kids.json, made by
 /// tool/ramadan/generate.cjs from the author's handbooks.
 library;
 
@@ -206,7 +206,7 @@ class KidsRamadan {
 
   static Future<KidsRamadan>? _loaded;
   static Future<KidsRamadan> load() => _loaded ??= rootBundle
-      .loadString('assets/data/courses/ramadan-kids.json')
+      .loadString('assets/data/ramadan-kids.json')
       .then((s) => KidsRamadan(jsonDecode(s) as Map<String, dynamic>));
 }
 

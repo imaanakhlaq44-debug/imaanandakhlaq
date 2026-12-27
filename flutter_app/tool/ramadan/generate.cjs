@@ -3,7 +3,7 @@
 // Sources beside this file: the author's handbooks (*.md), and what the app adds
 // to them, the Urdu and the games (*.cjs). quran.json has the Arabic (Uthmani) and
 // Jalandhari's Urdu of the ayat quoted.
-// Out: assets/data/courses/ramadan-kids.json.
+// Out: assets/data/ramadan-kids.json.
 //   node tool/ramadan/generate.cjs
 const fs = require('fs');
 const path = require('path');
@@ -130,6 +130,6 @@ const out = {
   prep: children('kpre', 'children_pre_ramadan_15.md', require('./children_prep.cjs')),
   ramadan: children('kram', 'children_ramadan_30.md', require('./children_ramadan.cjs')),
 };
-const file = path.join(dir, '../../assets/data/courses/ramadan-kids.json');
+const file = path.join(dir, '../../assets/data/ramadan-kids.json');
 fs.writeFileSync(file, JSON.stringify(out));
 console.log(`${out.prep.length} + ${out.ramadan.length} days, ${Math.round(fs.statSync(file).size / 1024)} KB`);
