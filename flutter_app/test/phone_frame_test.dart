@@ -39,6 +39,46 @@ void main() {
     expect(seen.width, 390);
   });
 
+  testWidgets('a full-window page gets the whole window, then gives it back', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1366, 768);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final wide = ValueNotifier(false);
+    addTearDown(wide.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => PhoneFrame(enabled: true, child: child!),
+        home: Scaffold(
+          body: Column(
+            children: [
+              const TextField(),
+              ValueListenableBuilder(
+                valueListenable: wide,
+                builder: (context, on, _) => on
+                    ? const FullWindow(child: Text('dashboard'))
+                    : const Text('sign in'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'typed');
+    double width() => tester.getSize(find.byType(Scaffold)).width;
+    expect(width(), lessThan(PhoneFrame.phoneWidth + 1));
+    wide.value = true;
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('phone-frame')), findsNothing);
+    expect(width(), 1366);
+    expect(find.text('typed'), findsOneWidget);
+    wide.value = false;
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('phone-frame')), findsOneWidget);
+    expect(find.text('typed'), findsOneWidget);
+  });
+
   test('a mouse can drag to scroll and slide', () {
     const behavior = DragEverywhereScrollBehavior();
     expect(behavior.dragDevices, contains(PointerDeviceKind.mouse));

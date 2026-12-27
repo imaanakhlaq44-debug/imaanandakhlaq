@@ -31,7 +31,7 @@ class CountUp extends StatelessWidget {
   final String suffix;
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(end: value.toDouble()),
+    tween: Tween(begin: 0, end: value.toDouble()),
     duration: MediaQuery.of(context).disableAnimations
         ? Duration.zero
         : const Duration(milliseconds: 900),

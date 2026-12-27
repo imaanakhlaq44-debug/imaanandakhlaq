@@ -29,6 +29,17 @@ String confirmedKey(String checklist) => 'confirmed:$checklist';
 /// Checklist ids the server accepts (see firestore.rules).
 const checklistIds = ['salah', 'quran', 'duas', 'hadith', 'deeds', 'challenge'];
 
+/// What the child ticked on one loaded [day], leaving out empty checklists.
+Map<String, Set<String>> ticksOf(Map<String, Set<String>>? day) => {
+  for (final id in checklistIds)
+    if (day?[id] case final Set<String> items when items.isNotEmpty) id: items,
+};
+
+/// Whether a parent has confirmed everything ticked on [day].
+bool dayConfirmed(Map<String, Set<String>>? day) => ticksOf(day).entries.every(
+  (e) => (day?[confirmedKey(e.key)] ?? const {}).containsAll(e.value),
+);
+
 class FirebaseChecklistCloud implements ChecklistCloud {
   FirebaseChecklistCloud(this._db, this.learnerId);
 

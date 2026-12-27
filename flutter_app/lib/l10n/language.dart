@@ -57,8 +57,15 @@ String tr(String en, String ur) => AppLanguage.instance.urdu ? ur : en;
 /// Rebuilds [child] when the language changes and, in Urdu, lays it out
 /// right to left with Nastaleeq-friendly line spacing.
 class LanguageScope extends StatelessWidget {
-  const LanguageScope({super.key, required this.child});
+  const LanguageScope({
+    super.key,
+    required this.child,
+    this.urduScale = urduTextScale,
+  });
   final Widget child;
+
+  /// How much larger Urdu is drawn here than English.
+  final double urduScale;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: AppLanguage.instance,
@@ -77,9 +84,7 @@ class LanguageScope extends StatelessWidget {
         // little, on top of the learner's own text-size setting.
         final mq = MediaQuery.of(context);
         scoped = MediaQuery(
-          data: mq.copyWith(
-            textScaler: _Scaled(mq.textScaler, urduTextScale),
-          ),
+          data: mq.copyWith(textScaler: _Scaled(mq.textScaler, urduScale)),
           child: scoped,
         );
       }
@@ -90,6 +95,9 @@ class LanguageScope extends StatelessWidget {
 
 /// How much larger Urdu text is drawn than the same English size.
 const urduTextScale = 1.14;
+
+/// The same for the dashboards, whose English is small.
+const dashboardUrduScale = 1.22;
 
 class _Scaled extends TextScaler {
   const _Scaled(this.base, this.factor);

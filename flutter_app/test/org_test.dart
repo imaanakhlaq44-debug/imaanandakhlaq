@@ -6,6 +6,7 @@ import 'package:imaan_akhlaq/app.dart';
 import 'package:imaan_akhlaq/app_theme.dart';
 import 'package:imaan_akhlaq/domain.dart';
 import 'package:imaan_akhlaq/org_domain.dart';
+import 'package:imaan_akhlaq/screens/child_logins.dart';
 import 'package:imaan_akhlaq/screens/org_screens.dart';
 import 'app_test.dart' show FakeRepository, viewport, enterSection;
 
@@ -256,7 +257,11 @@ void main() {
     expect(repo.orgCalls, ['issue:s1']);
     expect(find.byKey(const Key('pin-slips')), findsOneWidget);
     expect(find.text('1234'), findsOneWidget);
+    // A tap beside the PINs must not lose them.
     await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.text('1234'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('pin-slips-done')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('child-reset-s2')));

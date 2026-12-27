@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:imaan_akhlaq/app.dart';
+import 'package:imaan_akhlaq/app_theme.dart';
 import 'package:imaan_akhlaq/data/registration.dart';
+import 'package:imaan_akhlaq/entry_kind.dart';
+import 'package:imaan_akhlaq/l10n/language.dart';
+import 'package:imaan_akhlaq/screens/entry_screens.dart';
 import 'package:imaan_akhlaq/screens/learning_experience.dart';
 import 'app_test.dart' show FakeRepository, viewport, enterSection;
 
@@ -12,6 +16,17 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
   await tester.tap(finder);
   await tester.pumpAndSettle();
 }
+
+Future<void> precacheFrontImages(WidgetTester tester) =>
+    tester.runAsync(() async {
+      final context = tester.element(find.byType(MaterialApp));
+      await precacheImage(
+        const ResizeImage(AssetImage(launchLogo), width: 240),
+        context,
+      );
+      if (!context.mounted) return;
+      await precacheImage(const AssetImage(chooseSpaceArt), context);
+    });
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -39,21 +54,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('choose-individual')), findsOneWidget);
     expect(find.byKey(const Key('choose-school')), findsOneWidget);
-    await tester.runAsync(
-      () => precacheImage(
-        const ResizeImage(
-          AssetImage('assets/images/launch-logo.png'),
-          width: 480,
-        ),
-        tester.element(find.byType(MaterialApp)),
-      ),
-    );
+    await precacheFrontImages(tester);
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/section-choice.png'),
     );
   });
+  for (final (name, size, scale) in [
+    ('small phone', const Size(320, 640), 1.0),
+    ('small phone with large text', const Size(320, 640), 1.6),
+    ('phone on its side', const Size(844, 390), 1.0),
+    ('computer', const Size(1366, 768), 1.0),
+  ]) {
+    testWidgets('both doors can be reached in both languages: $name', (
+      tester,
+    ) async {
+      viewport(tester, scale: scale);
+      tester.view.physicalSize = size;
+      AppLanguage.instance = AppLanguage(persist: false);
+      addTearDown(() => AppLanguage.instance = AppLanguage(persist: false));
+      final chosen = <AppSection>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appTheme(),
+          home: SectionChoice(onChoose: chosen.add),
+        ),
+      );
+      for (var language = 0; language < 2; language++) {
+        await tap(tester, find.byKey(const Key('choose-individual')));
+        await tap(tester, find.byKey(const Key('choose-school')));
+        expect(tester.takeException(), isNull);
+        await tap(tester, find.byKey(const Key('language-toggle')));
+      }
+      expect(chosen, [
+        AppSection.individual,
+        AppSection.school,
+        AppSection.individual,
+        AppSection.school,
+      ]);
+    });
+  }
   testWidgets('Individual creates an individual account without role cards', (
     tester,
   ) async {
@@ -64,7 +105,7 @@ void main() {
     await enterSection(tester);
     await tap(tester, find.byKey(const Key('open-menu')));
     await tap(tester, find.byKey(const Key('home-create-account')));
-    expect(find.text('Individual registration'), findsOneWidget);
+    expect(find.text('Start your 3-day trial'), findsOneWidget);
     expect(find.byKey(const Key('signup-school')), findsNothing);
     expect(find.byKey(const Key('signup-kind')), findsNothing);
   });
@@ -80,22 +121,14 @@ void main() {
     expect(find.text('Email or school username'), findsOneWidget);
     expect(find.byKey(const Key('school-teacher-login')), findsNothing);
     expect(find.byKey(const Key('school-family-login')), findsNothing);
-    await tester.runAsync(
-      () => precacheImage(
-        const ResizeImage(
-          AssetImage('assets/images/launch-logo.png'),
-          width: 240,
-        ),
-        tester.element(find.byType(MaterialApp)),
-      ),
-    );
+    await precacheFrontImages(tester);
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/unified-login.png'),
     );
     await tap(tester, find.byKey(const Key('login-create-account')));
-    expect(find.text('School registration'), findsOneWidget);
+    expect(find.byKey(const Key('signup-school')), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('login')), findsOneWidget);
@@ -152,7 +185,7 @@ void main() {
         await tap(tester, find.text('Continue'));
         expect(repo.loginCalls, 1);
         if (entry.value == 'family') {
-          expect(find.text('Your family'), findsOneWidget);
+          expect(find.byKey(const Key('family-home')), findsOneWidget);
           expect(find.text('Ayaan'), findsOneWidget);
         }
         if (entry.value == 'individual') {
@@ -165,10 +198,10 @@ void main() {
           expect(find.byKey(const Key('login')), findsOneWidget);
         }
         if (entry.value == 'teacher') {
-          expect(find.text('Teacher workspace'), findsOneWidget);
+          expect(find.byKey(const Key('teacher-reviews')), findsOneWidget);
         }
         if (entry.value == 'admin') {
-          expect(find.text('School admin workspace'), findsOneWidget);
+          expect(find.text('Needs attention'), findsOneWidget);
         }
         expect(tester.takeException(), isNull);
       }
@@ -198,7 +231,7 @@ void main() {
       await tester.pumpWidget(ImaanApp(repository: repo));
       await enterSection(tester);
       // Never the school workspace here; first visit offers the space.
-      expect(find.text('Your family'), findsNothing);
+      expect(find.byKey(const Key('family-home')), findsNothing);
       expect(find.byKey(const Key('start-individual-space')), findsOneWidget);
       await tester.enterText(find.byKey(const Key('space-name')), 'Ahmed');
       await tap(tester, find.byKey(const Key('start-space')));
@@ -215,7 +248,7 @@ void main() {
       addTearDown(school.dispose);
       await tester.pumpWidget(ImaanApp(key: UniqueKey(), repository: school));
       await enterSection(tester, school: true);
-      expect(find.text('Your family'), findsOneWidget);
+      expect(find.byKey(const Key('family-home')), findsOneWidget);
     },
   );
   testWidgets(
@@ -234,11 +267,55 @@ void main() {
         );
         expect(find.byKey(const Key('org-dashboard')), findsNothing);
         expect(find.byKey(const Key('admin-dashboard')), findsNothing);
-        expect(find.text('Schools and organisations'), findsNothing);
+        expect(find.byKey(const Key('super-admin-dashboard')), findsNothing);
       }
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets('turning the phone keeps what was typed in sign in', (
+    tester,
+  ) async {
+    viewport(tester);
+    final repo = FakeRepository();
+    addTearDown(repo.dispose);
+    await tester.pumpWidget(ImaanApp(repository: repo));
+    await enterSection(tester, school: true);
+    await tester.enterText(find.byKey(const Key('login')), 'TCH-TYPED');
+    tester.view.physicalSize = const Size(844, 390);
+    await tester.pumpAndSettle();
+    expect(find.text('TCH-TYPED'), findsOneWidget);
+    for (final key in ['login-student-pin', 'login-create-account']) {
+      await tester.ensureVisible(find.byKey(Key(key)));
+    }
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('school side pages fit small, large-text and turned phones', (
+    tester,
+  ) async {
+    for (final (size, scale) in [
+      (const Size(320, 640), 1.6),
+      (const Size(844, 390), 1.0),
+    ]) {
+      viewport(tester, scale: scale);
+      tester.view.physicalSize = size;
+      final repo = FakeRepository();
+      addTearDown(repo.dispose);
+      await tester.pumpWidget(ImaanApp(key: UniqueKey(), repository: repo));
+      await tester.pumpAndSettle();
+      await tap(tester, find.byKey(const Key('choose-school')));
+      for (final (link, button) in [
+        ('login-student-pin', 'pin-submit'),
+        ('login-join-org', 'join-submit'),
+        ('login-create-account', 'signup-submit'),
+      ]) {
+        await tap(tester, find.byKey(Key(link)));
+        await tap(tester, find.byKey(Key(button)));
+        expect(tester.takeException(), isNull, reason: '$button at $size');
+        await tap(tester, find.byType(BackButton));
+        expect(find.byKey(const Key('login')), findsOneWidget);
+      }
+    }
+  });
   testWidgets('small phone login remains usable with keyboard and large text', (
     tester,
   ) async {

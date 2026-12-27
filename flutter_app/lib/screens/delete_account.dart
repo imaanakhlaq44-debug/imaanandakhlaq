@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 
 import '../data/app_repository.dart';
 import '../l10n/language.dart';
+import 'admin_shell.dart';
+import 'admin_windows.dart';
 import 'ui_kit.dart';
 
 /// Asks the person to confirm by typing DELETE, then deletes their account
@@ -16,11 +18,13 @@ Future<void> confirmDeleteAccount(
   AppRepository repository, {
   bool family = false,
 }) async {
-  final deleted = await showDialog<bool>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) =>
-        _DeleteAccountDialog(repository: repository, family: family),
+  final deleted = await showAdminCard<bool>(
+    context,
+    mustAnswer: true,
+    builder: (_) => LanguageScope(
+      urduScale: dashboardUrduScale,
+      child: _DeleteAccountDialog(repository: repository, family: family),
+    ),
   );
   if (deleted == true && context.mounted) {
     showMessage(
@@ -89,81 +93,95 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    key: const Key('delete-account-dialog'),
-    title: Text(tr('Delete account?', 'اکاؤنٹ حذف کریں؟')),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            widget.family
-                ? tr(
-                    'This permanently deletes your parent login. Your '
-                        'children stay with their school and keep their work.',
-                    'اس سے آپ کا والدین والا لاگ اِن ہمیشہ کے لیے حذف ہو جائے گا۔ '
-                        'بچے اپنے اسکول کے ساتھ رہیں گے اور ان کا کام محفوظ رہے گا۔',
-                  )
-                : tr(
-                    'This permanently deletes your account, your progress, '
-                        'your Journey and your saved work. It cannot be undone.',
-                    'اس سے آپ کا اکاؤنٹ، پیش رفت، سفر اور محفوظ کام ہمیشہ کے '
-                        'لیے حذف ہو جائے گا۔ یہ واپس نہیں ہو سکتا۔',
-                  ),
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_busy,
+    child: AdminWindow(
+      key: const Key('delete-account-dialog'),
+      title: tr('Delete account?', 'اکاؤنٹ حذف کریں؟'),
+      leading: const AdminBadge(Icons.person_remove_outlined, color: dangerInk),
+      canClose: false,
+      children: [
+        Text(
+          widget.family
+              ? tr(
+                  'This permanently deletes your parent login. Your '
+                      'children stay with their school and keep their work.',
+                  'اس سے آپ کا والدین والا لاگ اِن ہمیشہ کے لیے حذف ہو جائے گا۔ '
+                      'بچے اپنے اسکول کے ساتھ رہیں گے اور ان کا کام محفوظ رہے گا۔',
+                )
+              : tr(
+                  'This permanently deletes your account, your progress, '
+                      'your Journey and your saved work. It cannot be undone.',
+                  'اس سے آپ کا اکاؤنٹ، پیش رفت، سفر اور محفوظ کام ہمیشہ کے '
+                      'لیے حذف ہو جائے گا۔ یہ واپس نہیں ہو سکتا۔',
+                ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          tr(
+            'A store subscription is not cancelled by this. Cancel it in '
+                'your store account.',
+            'اس سے اسٹور کی سبسکرپشن منسوخ نہیں ہوتی۔ اسے اپنے اسٹور اکاؤنٹ میں منسوخ کریں۔',
           ),
-          const SizedBox(height: 8),
+          style: const TextStyle(color: adminQuiet, fontSize: 12.5),
+        ),
+        const SizedBox(height: 14),
+        Text(
+          tr('Type DELETE to confirm.', 'تصدیق کے لیے DELETE لکھیں۔'),
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          key: const Key('delete-account-confirm'),
+          controller: _typed,
+          enabled: !_busy,
+          autocorrect: false,
+          textCapitalization: TextCapitalization.characters,
+          textDirection: TextDirection.ltr,
+          decoration: adminField('DELETE'),
+          onChanged: (_) => setState(() {}),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 10),
           Text(
-            tr(
-              'A store subscription is not cancelled by this. Cancel it in '
-                  'your store account.',
-              'اس سے اسٹور کی سبسکرپشن منسوخ نہیں ہوتی۔ اسے اپنے اسٹور اکاؤنٹ میں منسوخ کریں۔',
+            _error!,
+            key: const Key('delete-account-error'),
+            style: const TextStyle(color: dangerInk),
+          ),
+        ],
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton(
+                onPressed: _busy
+                    ? null
+                    : () => Navigator.of(context).pop(false),
+                style: adminQuietButton,
+                child: Text(tr('Cancel', 'منسوخ')),
+              ),
             ),
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 14),
-          Text(tr('Type DELETE to confirm.', 'تصدیق کے لیے DELETE لکھیں۔')),
-          const SizedBox(height: 6),
-          TextField(
-            key: const Key('delete-account-confirm'),
-            controller: _typed,
-            enabled: !_busy,
-            autocorrect: false,
-            textCapitalization: TextCapitalization.characters,
-            decoration: const InputDecoration(hintText: 'DELETE'),
-            onChanged: (_) => setState(() {}),
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: 10),
-            Text(
-              _error!,
-              key: const Key('delete-account-error'),
-              style: const TextStyle(color: dangerInk),
+            const SizedBox(width: 8),
+            Expanded(
+              child: FilledButton(
+                key: const Key('delete-account-submit'),
+                style: adminWideButton(dangerInk),
+                onPressed: _busy || !_confirmed ? null : _delete,
+                child: _busy
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: adminNavy,
+                        ),
+                      )
+                    : Text(tr('Delete', 'حذف کریں')),
+              ),
             ),
           ],
-        ],
-      ),
+        ),
+      ],
     ),
-    actions: [
-      TextButton(
-        onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-        child: Text(tr('Cancel', 'منسوخ')),
-      ),
-      FilledButton(
-        key: const Key('delete-account-submit'),
-        style: FilledButton.styleFrom(backgroundColor: dangerInk),
-        onPressed: _busy || !_confirmed ? null : _delete,
-        child: _busy
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white,
-                ),
-              )
-            : Text(tr('Delete', 'حذف کریں')),
-      ),
-    ],
   );
 }

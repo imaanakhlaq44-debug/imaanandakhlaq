@@ -4,6 +4,7 @@ import '../app_theme.dart';
 import '../data/catalog.dart';
 import '../data/checklist_cloud.dart';
 import '../data/learning_journey.dart';
+import '../data/small_actions.dart';
 import '../domain.dart';
 import 'book_cover.dart';
 import 'hadith_screen.dart';
@@ -147,6 +148,7 @@ class LearningDashboard extends StatelessWidget {
         (_) => VoiceGuide.instance.welcomeOnce(),
       );
     }
+    final actionScope = rewardScope ?? learner?.uid ?? 'guest';
     return CustomScrollView(
       key: const PageStorageKey('smart-home'),
       slivers: [
@@ -245,7 +247,13 @@ class LearningDashboard extends StatelessWidget {
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
           sliver: SliverToBoxAdapter(
-            child: Reveal(index: count + 1, child: const _SmallActionCard()),
+            child: Reveal(
+              index: count + 1,
+              child: SmallActionCard(
+                key: ValueKey('small-action-$actionScope'),
+                scope: actionScope,
+              ),
+            ),
           ),
         ),
       ],
@@ -516,15 +524,69 @@ class _MapTile extends StatelessWidget {
 }
 
 /// Today's small good deed. Tapping "I did it" celebrates on the spot; the
-/// tick is only for this visit and is not saved anywhere.
-class _SmallActionCard extends StatefulWidget {
-  const _SmallActionCard();
+/// tick is kept on this phone, per learner, until the day ends. The deed
+/// changes every day, also when the app was left open overnight.
+class SmallActionCard extends StatefulWidget {
+  const SmallActionCard({
+    super.key,
+    required this.scope,
+    this.storage,
+    this.clock = DateTime.now,
+  });
+
+  /// The learner using the app, so children sharing a phone tick their own.
+  final String scope;
+  final RewardStorage? storage;
+  final DateTime Function() clock;
   @override
-  State<_SmallActionCard> createState() => _SmallActionCardState();
+  State<SmallActionCard> createState() => _SmallActionCardState();
 }
 
-class _SmallActionCardState extends State<_SmallActionCard> {
+class _SmallActionCardState extends State<SmallActionCard>
+    with WidgetsBindingObserver {
   bool _done = false;
+  bool _touched = false;
+  late var _action = smallActionFor(widget.clock());
+  late final _saved = SmallActionTick(
+    widget.scope,
+    widget.storage ?? DeviceRewardStorage(),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _load();
+  }
+
+  Future<void> _load() async {
+    final done = await _saved.doneOn(widget.clock());
+    // A tap made while loading is newer than what was saved.
+    if (mounted && !_touched && done != _done) setState(() => _done = done);
+  }
+
+  void _toggle() {
+    _touched = true;
+    setState(() => _done = !_done);
+    _saved.save(widget.clock(), _done);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    final today = smallActionFor(widget.clock());
+    if (today == _action) return;
+    setState(() {
+      _action = today;
+      _done = false;
+    });
+  }
 
   @override
   Widget build(BuildContext context) => AnimatedContainer(
@@ -623,13 +685,10 @@ class _SmallActionCardState extends State<_SmallActionCard> {
                     Text(
                       _done
                           ? tr(
-                              'You made someone smile today.',
-                              'آج آپ نے کسی کے چہرے پر مسکراہٹ بکھیر دی۔',
+                              'You did a good deed today.',
+                              'آج آپ نے ایک نیک کام کیا۔',
                             )
-                          : tr(
-                              'Say one kind thing to someone.',
-                              'کسی سے ایک اچھی بات کہیں۔',
-                            ),
+                          : tr(_action.en, _action.ur),
                       style: const TextStyle(
                         color: brandNavy,
                         fontSize: 14.5,
@@ -653,7 +712,7 @@ class _SmallActionCardState extends State<_SmallActionCard> {
                     child: InkWell(
                       key: const Key('small-action-done'),
                       customBorder: const StadiumBorder(),
-                      onTap: () => setState(() => _done = !_done),
+                      onTap: _toggle,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,

@@ -6,6 +6,8 @@ import '../domain.dart';
 import '../l10n/language.dart';
 import '../rewards/prayer_log.dart' show Prayer;
 import '../rewards/rewards.dart' show dayKey;
+import 'admin_shell.dart';
+import 'admin_windows.dart';
 import 'habit_tracker.dart';
 import 'prayer_tracker.dart' show prayerViolet, prayerName;
 import 'ui_kit.dart';
@@ -80,6 +82,7 @@ Future<void> showChildChecklists(
 ) => Navigator.of(context).push<void>(
   MaterialPageRoute(
     builder: (_) => LanguageScope(
+      urduScale: dashboardUrduScale,
       child: ChildChecklistsScreen(child: child, cloud: cloud),
     ),
   ),
@@ -137,12 +140,21 @@ class _ChildChecklistsScreenState extends State<ChildChecklistsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => Theme(
+    data: adminTheme(Theme.of(context)),
+    child: Builder(builder: _page),
+  );
+
+  Widget _page(BuildContext context) => Scaffold(
     key: const Key('child-checklists'),
-    backgroundColor: canvas,
+    backgroundColor: adminPaper,
     appBar: AppBar(
+      backgroundColor: adminPaper,
+      foregroundColor: adminNavy,
+      surfaceTintColor: Colors.transparent,
       title: Text(
         '${widget.child.name} · ${tr('Daily habits', 'روز کی عادتیں')}',
+        style: displayStyle(18, color: adminNavy),
       ),
     ),
     body: SafeArea(
@@ -177,19 +189,25 @@ class _ChildChecklistsScreenState extends State<ChildChecklistsScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
                 children: [
-                  Text(tr('This week', 'اس ہفتے'), style: displayStyle(22)),
+                  Text(
+                    tr('This week', 'اس ہفتے'),
+                    style: displayStyle(16, color: adminNavy),
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     tr(
                       'The last 7 days, compared with the 7 before.',
                       'پچھلے 7 دن، اس سے پہلے کے 7 دن کے مقابلے میں۔',
                     ),
-                    style: const TextStyle(color: mutedInk),
+                    style: const TextStyle(color: adminQuiet),
                   ),
                   const SizedBox(height: 12),
                   for (final line in lines) _report(line, days),
                   const SizedBox(height: 18),
-                  Text(tr('Confirm', 'تصدیق'), style: displayStyle(22)),
+                  Text(
+                    tr('Confirm', 'تصدیق'),
+                    style: displayStyle(16, color: adminNavy),
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     tr(
@@ -198,7 +216,7 @@ class _ChildChecklistsScreenState extends State<ChildChecklistsScreen> {
                       'دیکھیں بچے نے کیا نشان لگائے، پھر تصدیق کریں۔ بچے کو '
                           'ایپ میں آپ کی تصدیق نظر آئے گی۔',
                     ),
-                    style: const TextStyle(color: mutedInk),
+                    style: const TextStyle(color: adminQuiet),
                   ),
                   const SizedBox(height: 12),
                   ..._confirmDays(days, lines),
@@ -238,9 +256,8 @@ class _ChildChecklistsScreenState extends State<ChildChecklistsScreen> {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: lineColor),
+        color: adminCard,
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         children: [
@@ -261,8 +278,8 @@ class _ChildChecklistsScreenState extends State<ChildChecklistsScreen> {
                 Text(
                   line.title,
                   style: const TextStyle(
-                    color: ink,
-                    fontWeight: FontWeight.w800,
+                    color: adminNavy,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -271,7 +288,7 @@ class _ChildChecklistsScreenState extends State<ChildChecklistsScreen> {
                   child: LinearProgressIndicator(
                     value: most == 0 ? 0 : (now / most).clamp(0, 1),
                     minHeight: 8,
-                    backgroundColor: const Color(0xFFEEEAF2),
+                    backgroundColor: adminTone,
                     color: line.color,
                   ),
                 ),
@@ -291,7 +308,10 @@ class _ChildChecklistsScreenState extends State<ChildChecklistsScreen> {
                 textDirection: line.id == 'challenge'
                     ? null
                     : TextDirection.ltr,
-                style: const TextStyle(color: ink, fontWeight: FontWeight.w800),
+                style: const TextStyle(
+                  color: adminNavy,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -305,7 +325,7 @@ class _ChildChecklistsScreenState extends State<ChildChecklistsScreen> {
                   const SizedBox(width: 2),
                   Text(
                     tr('last week $before', 'پچھلا ہفتہ $before'),
-                    style: const TextStyle(color: mutedInk, fontSize: 12),
+                    style: const TextStyle(color: adminQuiet, fontSize: 12),
                   ),
                 ],
               ),
@@ -324,16 +344,9 @@ class _ChildChecklistsScreenState extends State<ChildChecklistsScreen> {
     for (var i = 0; i < 7; i++) {
       final day = dayKey(_ago(i));
       final data = days[day];
-      final ticks = {
-        for (final line in lines)
-          if (data?[line.id] case final Set<String> s when s.isNotEmpty)
-            line.id: s,
-      };
+      final ticks = ticksOf(data);
       if (ticks.isEmpty) continue;
-      final confirmed = ticks.entries.every(
-        (e) => (data?[confirmedKey(e.key)] ?? const {}).containsAll(e.value),
-      );
-      out.add(_dayCard(i, day, ticks, confirmed, lines));
+      out.add(_dayCard(i, day, ticks, dayConfirmed(data), lines));
     }
     if (out.isEmpty) {
       out.add(
@@ -374,11 +387,8 @@ class _ChildChecklistsScreenState extends State<ChildChecklistsScreen> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: confirmed ? successInk.withValues(alpha: .4) : lineColor,
-        ),
+        color: adminCard,
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -388,13 +398,16 @@ class _ChildChecklistsScreenState extends State<ChildChecklistsScreen> {
               Text(
                 title,
                 style: const TextStyle(
-                  color: ink,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
+                  color: adminNavy,
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(width: 8),
-              Text(day, style: const TextStyle(color: mutedInk, fontSize: 12)),
+              Text(
+                day,
+                style: const TextStyle(color: adminQuiet, fontSize: 12),
+              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -411,7 +424,7 @@ class _ChildChecklistsScreenState extends State<ChildChecklistsScreen> {
                       child: Text(
                         '${line.title}: '
                         '${[for (final i in items) line.labels[i] ?? i].join(comma)}',
-                        style: const TextStyle(color: ink),
+                        style: const TextStyle(color: adminNavy),
                       ),
                     ),
                   ],
@@ -427,14 +440,14 @@ class _ChildChecklistsScreenState extends State<ChildChecklistsScreen> {
                       tr('Confirmed', 'تصدیق ہو گئی'),
                       style: const TextStyle(
                         color: successInk,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ],
                 )
               : FilledButton.icon(
                   key: Key('confirm-button-$day'),
-                  style: FilledButton.styleFrom(backgroundColor: successInk),
+                  style: adminWideButton(),
                   onPressed: _confirming == null
                       ? () => _confirm(day, ticks)
                       : null,
