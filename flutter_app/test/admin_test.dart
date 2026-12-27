@@ -5,6 +5,7 @@ import 'package:imaan_akhlaq/admin_domain.dart';
 import 'package:imaan_akhlaq/app_theme.dart';
 import 'package:imaan_akhlaq/domain.dart';
 import 'package:imaan_akhlaq/screens/admin_dashboard.dart';
+import 'package:imaan_akhlaq/screens/admin_overview.dart';
 import 'package:imaan_akhlaq/screens/ui_kit.dart' show avatarInitial;
 import 'app_test.dart' show FakeRepository, viewport;
 
@@ -88,14 +89,20 @@ void main() {
       expect(activity.thisWeek, 4);
       expect(activity.lastWeek, 1);
       expect(activity.best, 2);
+      expect(activity.perDayFor(roster.where((m) => m.uid == 's1')), [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        2,
+      ]);
       expect(activity.days.last.day, 15);
       expect(activity.activeStudents, {'s1', 's2', 's3'});
       final summary = SchoolSummary(roster);
       expect(activity.activeShare(summary.students), 1);
-      expect(
-        WeeklyActivity(const [], now).activeShare(summary.students),
-        0,
-      );
+      expect(WeeklyActivity(const [], now).activeShare(summary.students), 0);
     });
 
     test('avatars use the person, not their title', () {
@@ -116,14 +123,33 @@ void main() {
           .load();
     });
 
-    Future<FakeRepository> pump(WidgetTester tester, {double scale = 1}) async {
+    (String, Map<String, dynamic>) sheetFrom(String uid) => (
+      'sheet-$uid',
+      {
+        'student_uid': uid,
+        'chapter_id': 'c1',
+        'submittedAt': DateTime.now().toUtc().toIso8601String(),
+      },
+    );
+
+    Future<FakeRepository> pump(
+      WidgetTester tester, {
+      double scale = 1,
+      Size? size,
+      List<SchoolMember>? people,
+      List<(String, Map<String, dynamic>)> sheets = const [],
+    }) async {
       viewport(tester, scale: scale);
-      final repo = FakeRepository()..members = roster;
+      if (size != null) tester.view.physicalSize = size;
+      final repo = FakeRepository()
+        ..members = people ?? roster
+        ..sheets = sheets;
       addTearDown(repo.dispose);
       await tester.pumpWidget(
         MaterialApp(
           theme: appTheme(),
           home: AdminDashboard(
+            key: UniqueKey(),
             repository: repo,
             account: admin,
             onSignOut: () {},
@@ -141,8 +167,9 @@ void main() {
 
     testWidgets('overview shows the school at a glance', (tester) async {
       await pump(tester);
-      expect(find.text('Demo School'), findsOneWidget);
-      expect(find.text('School admin workspace'), findsOneWidget);
+      expect(find.textContaining('Demo School · '), findsOneWidget);
+      expect(find.textContaining(', Amna'), findsOneWidget);
+      expect(find.text('0%'), findsOneWidget);
       expect(find.text('2 students without a family'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('2 chapters approved'),
@@ -162,18 +189,109 @@ void main() {
       tester,
     ) async {
       final repo = await pump(tester);
+      await tester.ensureVisible(find.byKey(const Key('quick-add-teacher')));
       await tapKey(tester, 'quick-add-teacher');
       expect(find.byKey(const Key('teacher-name')), findsOneWidget);
       await tester.enterText(find.byKey(const Key('teacher-name')), 'Mr Ali');
       await tapKey(tester, 'admin-form-submit');
       expect(repo.adminCalls, ['createTeacher:Mr Ali:']);
       await tapKey(tester, 'handover-done');
-      await tester.tap(find.text('Link now'));
+      await tester.ensureVisible(find.byKey(const Key('admin-notices')));
+      await tester.pumpAndSettle();
+      // The bell brings "Needs attention" into view.
+      await tapKey(tester, 'admin-notices');
+      await tester.tap(find.text('2 students without a family'));
       await tester.pumpAndSettle();
       // Students tab, filtered to those without a family.
       expect(find.byKey(const Key('student-s1')), findsNothing);
       expect(find.byKey(const Key('student-s2')), findsOneWidget);
       expect(find.byKey(const Key('student-s3')), findsOneWidget);
+    });
+
+    testWidgets('students with no sheet this week can be listed', (
+      tester,
+    ) async {
+      final repo = await pump(tester, sheets: [sheetFrom('s1')]);
+      expect(repo.adminCalls, isEmpty);
+      expect(find.text('33%'), findsOneWidget);
+      expect(
+        find.text('1 of 3 students sent at least one sheet.'),
+        findsOneWidget,
+      );
+      await tapKey(tester, 'admin-notices');
+      await tester.tap(find.text('2 students quiet this week'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('student-s1')), findsNothing);
+      expect(find.byKey(const Key('student-s2')), findsOneWidget);
+      expect(find.byKey(const Key('student-s3')), findsOneWidget);
+    });
+
+    testWidgets('computers and tablets get a side menu, phones a bar', (
+      tester,
+    ) async {
+      await pump(tester, sheets: [sheetFrom('s1')]);
+      expect(find.byType(AdminBottomBar), findsOneWidget);
+      await tapKey(tester, 'admin-tab-students');
+      await tester.enterText(find.byType(TextField).first, 'Hira');
+      await tester.pumpAndSettle();
+      for (final size in const [
+        Size(1366, 768),
+        Size(900, 1100),
+        Size(844, 390),
+      ]) {
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        expect(find.byType(AdminSideMenu), findsOneWidget);
+        expect(find.byType(AdminBottomBar), findsNothing);
+        // The page that was open, and its search, survive the change.
+        expect(find.byKey(const Key('student-s2')), findsOneWidget);
+        expect(find.byKey(const Key('student-s1')), findsNothing);
+      }
+      for (final size in const [Size(1366, 768), Size(320, 640)]) {
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        await tapKey(tester, 'admin-tab-more');
+        expect(find.byKey(const Key('admin-sign-out')), findsOneWidget);
+        await tapKey(tester, 'admin-tab-overview');
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('home fits a new school and one with many classes', (
+      tester,
+    ) async {
+      final many = [
+        for (var i = 0; i < 60; i++)
+          member('m$i', {
+            'role': 'student',
+            'name': 'Student with a rather long name $i',
+            'class_id': '${i % 9 + 1}',
+          }),
+      ];
+      for (final (people, sheets) in [
+        (<SchoolMember>[], <(String, Map<String, dynamic>)>[]),
+        (many, [for (final m in many) sheetFrom(m.uid)]),
+      ]) {
+        for (final (size, scale) in const [
+          (Size(320, 640), 1.6),
+          (Size(844, 390), 1.0),
+          (Size(1024, 768), 1.6),
+          (Size(1366, 768), 1.0),
+        ]) {
+          await pump(
+            tester,
+            scale: scale,
+            size: size,
+            people: people,
+            sheets: sheets,
+          );
+          expect(tester.takeException(), isNull, reason: '$size');
+          expect(
+            find.text('Others'),
+            people.isEmpty ? findsNothing : findsNWidgets(2),
+          );
+        }
+      }
     });
 
     testWidgets('filters by class and adds a student', (tester) async {

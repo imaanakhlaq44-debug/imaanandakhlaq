@@ -22,8 +22,9 @@ class DragEverywhereScrollBehavior extends MaterialScrollBehavior {
 
 /// On a wide web window the app opens in a phone-sized frame in the middle,
 /// over a soft colourful backdrop, so it looks and feels like the mobile
-/// app. Phones, and the Android app itself, stay full screen.
-class PhoneFrame extends StatelessWidget {
+/// app. Phones, and the Android app itself, stay full screen, and so does a
+/// page inside a [FullWindow].
+class PhoneFrame extends StatefulWidget {
   const PhoneFrame({super.key, required this.child, this.enabled = kIsWeb});
   final Widget child;
   final bool enabled;
@@ -32,11 +33,30 @@ class PhoneFrame extends StatelessWidget {
   static const maxPhoneHeight = 920.0;
 
   @override
+  State<PhoneFrame> createState() => _PhoneFrameState();
+}
+
+class _PhoneFrameState extends State<PhoneFrame> {
+  /// Pages on screen that asked for the whole window.
+  int _fullPages = 0;
+
+  /// Keeps the app's state when the frame around it comes or goes.
+  final _app = GlobalKey();
+
+  void _addFullPages(int change) {
+    if (mounted) setState(() => _fullPages += change);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    const phoneWidth = PhoneFrame.phoneWidth;
     final media = MediaQuery.of(context);
     final size = media.size;
-    if (!enabled || size.width < phoneWidth + 120) return child;
-    final height = (size.height - 32).clamp(560.0, maxPhoneHeight);
+    final child = KeyedSubtree(key: _app, child: widget.child);
+    if (!widget.enabled || _fullPages > 0 || size.width < phoneWidth + 120) {
+      return child;
+    }
+    final height = (size.height - 32).clamp(560.0, PhoneFrame.maxPhoneHeight);
     final inner = media.copyWith(
       size: Size(phoneWidth, height),
       padding: EdgeInsets.zero,
@@ -76,6 +96,43 @@ class PhoneFrame extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Gives [child] the whole browser window instead of the phone-sized frame,
+/// for pages with a computer layout of their own. Does nothing elsewhere.
+class FullWindow extends StatefulWidget {
+  const FullWindow({super.key, required this.child});
+  final Widget child;
+  @override
+  State<FullWindow> createState() => _FullWindowState();
+}
+
+class _FullWindowState extends State<FullWindow> {
+  _PhoneFrameState? _frame;
+
+  // The frame sits above this page, so it can only change after the build.
+  void _tell(int change) {
+    final frame = _frame;
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => frame?._addFullPages(change),
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _frame = context.findAncestorStateOfType<_PhoneFrameState>();
+    _tell(1);
+  }
+
+  @override
+  void dispose() {
+    _tell(-1);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// Soft colour on both sides of the phone: gentle blobs, stars and moons.

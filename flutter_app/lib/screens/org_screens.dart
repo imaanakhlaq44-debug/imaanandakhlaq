@@ -5,7 +5,7 @@ import '../admin_domain.dart';
 import '../app_theme.dart';
 import '../data/app_repository.dart';
 import '../org_domain.dart';
-import 'admin_dashboard.dart' show adminError, plural;
+import 'admin_dashboard.dart' show adminError;
 import 'entry_screens.dart' show BrandFormPage, brandCream;
 import 'ui_kit.dart';
 

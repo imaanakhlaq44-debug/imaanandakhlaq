@@ -266,11 +266,13 @@ class _AccountGateState extends State<AccountGate> {
         );
       }
       if (account.role == AccountRole.schoolAdmin) {
-        return AdminDashboard(
-          repository: widget.repository,
-          account: account,
-          onChooseSection: widget.onChooseSection,
-          onSignOut: () => _logout(context),
+        return FullWindow(
+          child: AdminDashboard(
+            repository: widget.repository,
+            account: account,
+            onChooseSection: widget.onChooseSection,
+            onSignOut: () => _logout(context),
+          ),
         );
       }
       if (account.role == AccountRole.orgAdmin) {

@@ -1,5 +1,9 @@
 import 'teacher_domain.dart';
 
+/// "1 student", "2 students".
+String plural(int n, String one, [String? many]) =>
+    '$n ${n == 1 ? one : many ?? '${one}s'}';
+
 /// Anyone on a school's roster, as the school admin sees them.
 enum MemberRole { student, teacher, family, admin, other }
 
@@ -123,7 +127,10 @@ class WeeklyActivity {
       if (ago >= 0 && ago < 7) {
         perDay[6 - ago]++;
         final uid = data['student_uid'];
-        if (uid is String) activeStudents.add(uid);
+        if (uid is String) {
+          activeStudents.add(uid);
+          (_byStudent[uid] ??= List.filled(7, 0))[6 - ago]++;
+        }
       } else if (ago >= 7 && ago < 14) {
         lastWeek++;
       }
@@ -136,6 +143,24 @@ class WeeklyActivity {
   late final List<DateTime> days;
   int lastWeek = 0;
   final Set<String> activeStudents = {};
+  final Map<String, List<int>> _byStudent = {};
+
+  /// Sheets per day, as [perDay], from [students] alone.
+  List<int> perDayFor(Iterable<SchoolMember> students) {
+    final days = List.filled(7, 0);
+    for (final s in students) {
+      final mine = _byStudent[s.uid];
+      if (mine == null) continue;
+      for (var i = 0; i < 7; i++) {
+        days[i] += mine[i];
+      }
+    }
+    return days;
+  }
+
+  /// Sheets one student sent in the last 7 days.
+  int sheetsOf(String uid) =>
+      _byStudent[uid]?.fold<int>(0, (a, b) => a + b) ?? 0;
 
   int get thisWeek => perDay.fold(0, (a, b) => a + b);
   int get best => perDay.fold(0, (a, b) => b > a ? b : a);

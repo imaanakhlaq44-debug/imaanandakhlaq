@@ -201,7 +201,7 @@ void main() {
           expect(find.text('Teacher workspace'), findsOneWidget);
         }
         if (entry.value == 'admin') {
-          expect(find.text('School admin workspace'), findsOneWidget);
+          expect(find.text('Needs attention'), findsOneWidget);
         }
         expect(tester.takeException(), isNull);
       }
