@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../app_theme.dart';
 import '../entry_kind.dart';
 import 'brand_splash.dart';
+import 'ui_kit.dart';
 import '../l10n/language.dart';
 
 const launchLogo = 'assets/images/launch-logo.png';
+const chooseSpaceArt = 'assets/images/choose-space-hero.webp';
 
 class LaunchGate extends StatefulWidget {
   const LaunchGate({super.key, required this.child});
@@ -35,7 +38,7 @@ class SectionChoice extends StatelessWidget {
   const SectionChoice({super.key, required this.onChoose});
   final ValueChanged<AppSection> onChoose;
 
-  static const _muted = Color(0xFF6B7488);
+  static const _muted = Color(0xFF5E6A85);
 
   /// Fades and lifts [child] in after [delayMs]; finite, so tests settle.
   static Widget _rise(
@@ -55,142 +58,204 @@ class SectionChoice extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LanguageScope(child: _build(context));
 
-  Widget _build(BuildContext context) => Scaffold(
-    key: const Key('section-choice'),
-    backgroundColor: brandCream,
-    body: BrandBackdrop(
-      child: SafeArea(
-        child: Stack(
-          children: [
-            LayoutBuilder(
-              builder: (context, constraints) => SingleChildScrollView(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _rise(0, Center(child: _logoRing())),
-                        const SizedBox(height: 22),
-                        _rise(
-                          80,
-                          Text(
-                            tr('Assalamu Alaikum!', 'السلام علیکم!'),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: brandPink,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: .4,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        _rise(
-                          120,
-                          Text(
-                            tr('Choose your space', 'اپنی جگہ چنیں'),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontFamily: 'Fredoka',
-                              fontFamilyFallback: ['JameelNoori'],
-                              fontVariations: [FontVariation('wght', 600)],
-                              fontSize: 30,
-                              fontWeight: FontWeight.w600,
-                              color: brandNavy,
-                              height: 1.15,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        _rise(
-                          160,
-                          Text(
-                            tr(
-                              'Learn at home or with your school.',
-                              'گھر پر سیکھیں یا اپنے اسکول کے ساتھ۔',
-                            ),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: _muted, fontSize: 15),
-                          ),
-                        ),
-                        const SizedBox(height: 30),
-                        _rise(
-                          240,
-                          _ChoiceCard(
-                            key: const Key('choose-individual'),
-                            title: tr('Individual', 'انفرادی'),
-                            tag: tr(
-                              'For kids & families',
-                              'بچوں اور گھر والوں کے لیے',
-                            ),
-                            subtitle: tr(
-                              'Stories, Hadith and activities at home, '
-                                  'at your own pace.',
-                              'کہانیاں، حدیث اور سرگرمیاں گھر پر، '
-                                  'اپنی رفتار سے۔',
-                            ),
-                            icon: Icons.auto_stories_rounded,
-                            gradient: const [brandPink, brandOrange],
-                            accent: brandPink,
-                            onTap: () => onChoose(AppSection.individual),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        _rise(
-                          320,
-                          _ChoiceCard(
-                            key: const Key('choose-school'),
-                            title: tr('School', 'اسکول'),
-                            tag: tr(
-                              'For students & teachers',
-                              'طلبہ اور اساتذہ کے لیے',
-                            ),
-                            subtitle: tr(
-                              'Sign in with the account your school '
-                                  'gave you, or register a school.',
-                              'اسکول کے دیے ہوئے اکاؤنٹ سے سائن اِن کریں، '
-                                  'یا اپنا اسکول رجسٹر کریں۔',
-                            ),
-                            icon: Icons.school_rounded,
-                            gradient: const [brandNavy, Color(0xFF3A4E8C)],
-                            accent: brandNavy,
-                            onTap: () => onChoose(AppSection.school),
-                          ),
-                        ),
-                        const SizedBox(height: 28),
-                        _rise(
-                          400,
-                          Text(
-                            tr(
-                              'ISLAMIC STORIES & EDUCATION FOR KIDS',
-                              'بچوں کے لیے اسلامی کہانیاں اور تعلیم',
-                            ),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Color(0xFFB5A99A),
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 1.4,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const Positioned(top: 10, right: 12, child: LanguageToggle()),
-          ],
+  Widget _build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+    value: SystemUiOverlayStyle.light,
+    child: Scaffold(
+      key: const Key('section-choice'),
+      backgroundColor: brandNavy,
+      body: DecoratedBox(
+        // The same evening sky as the story hero on Home.
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: AlignmentDirectional.topStart,
+            end: AlignmentDirectional.bottomEnd,
+            colors: [
+              brandNavy,
+              Color(0xFF3B3485),
+              Color(0xFF7A3E8E),
+              Color(0xFFC4507E),
+            ],
+            stops: [0, .34, .58, .8],
+          ),
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) =>
+              constraints.maxWidth >= 700 ? _wide(context) : _phone(context),
         ),
       ),
     ),
   );
 
-  static Widget _logoRing() => const BrandLogoRing(size: 138, cacheWidth: 480);
+  /// Picture above, choices in a white sheet that sits on the bottom edge.
+  Widget _phone(BuildContext context) {
+    final inset = MediaQuery.paddingOf(context);
+    return CustomScrollView(
+      physics: const ClampingScrollPhysics(),
+      slivers: [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: 250 + inset.top),
+                  child: _hero(inset),
+                ),
+              ),
+              DecoratedBox(
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                ),
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(20, 26, 20, 22 + inset.bottom),
+                  child: _choices(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Tablets, computers and phones on their side: picture beside choices.
+  Widget _wide(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Expanded(child: _hero(MediaQuery.paddingOf(context))),
+      Expanded(
+        child: ColoredBox(
+          color: Colors.white,
+          child: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(32),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: _choices(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
+
+  Widget _hero(EdgeInsets inset) => Stack(
+    children: [
+      Positioned(
+        left: 16,
+        right: 16,
+        top: inset.top + 80,
+        bottom: 0,
+        child: _rise(
+          0,
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Image.asset(
+                chooseSpaceArt,
+                key: const Key('choose-space-art'),
+                fit: BoxFit.contain,
+                alignment: Alignment.bottomCenter,
+                excludeFromSemantics: true,
+              ),
+            ),
+          ),
+        ),
+      ),
+      PositionedDirectional(
+        top: inset.top + 14,
+        start: 20,
+        end: 20,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              clipBehavior: Clip.antiAlias,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                // The logo artwork's own warm white, so no square edge shows.
+                color: Color(0xFFFEFBF8),
+              ),
+              child: Image.asset(
+                launchLogo,
+                cacheWidth: 240,
+                semanticLabel: 'Imaan Akhlaq Learning Hub',
+              ),
+            ),
+            const LanguageToggle(onDark: true),
+          ],
+        ),
+      ),
+    ],
+  );
+
+  Widget _choices() => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _rise(
+        80,
+        Text(
+          tr('Choose your space', 'اپنی جگہ چنیں'),
+          style: displayStyle(
+            30,
+            height: AppLanguage.instance.urdu ? null : 1.15,
+          ),
+        ),
+      ),
+      const SizedBox(height: 4),
+      _rise(
+        120,
+        Text(
+          tr(
+            'Learn at home or with your school.',
+            'گھر پر سیکھیں یا اپنے اسکول کے ساتھ۔',
+          ),
+          style: const TextStyle(color: _muted, fontSize: 15),
+        ),
+      ),
+      const SizedBox(height: 18),
+      _rise(
+        200,
+        _ChoiceCard(
+          key: const Key('choose-individual'),
+          title: tr('Individual', 'انفرادی'),
+          subtitle: tr(
+            'Stories, Hadith and activities at home, '
+                'at your own pace.',
+            'کہانیاں، حدیث اور سرگرمیاں گھر پر، '
+                'اپنی رفتار سے۔',
+          ),
+          color: const Color(0xFFC62C6B),
+          onTap: () => onChoose(AppSection.individual),
+        ),
+      ),
+      const SizedBox(height: 12),
+      _rise(
+        280,
+        _ChoiceCard(
+          key: const Key('choose-school'),
+          title: tr('School', 'اسکول'),
+          subtitle: tr(
+            'Sign in with the account your school '
+                'gave you, or register a school.',
+            'اسکول کے دیے ہوئے اکاؤنٹ سے سائن اِن کریں، '
+                'یا اپنا اسکول رجسٹر کریں۔',
+          ),
+          color: brandNavy,
+          onTap: () => onChoose(AppSection.school),
+        ),
+      ),
+    ],
+  );
 }
 
 const brandCream = Color(0xFFFDF8F5);
@@ -273,171 +338,72 @@ class BrandLogoRing extends StatelessWidget {
   );
 }
 
-/// A soft, lightly tinted door into one section of the app: colour lives in
-/// the icon tile and arrow, the card itself stays calm.
+/// A solid, brand-coloured door into one section of the app.
 class _ChoiceCard extends StatelessWidget {
   const _ChoiceCard({
     super.key,
     required this.title,
-    required this.tag,
     required this.subtitle,
-    required this.icon,
-    required this.gradient,
-    required this.accent,
+    required this.color,
     required this.onTap,
   });
 
-  final String title, tag, subtitle;
-  final IconData icon;
-  final List<Color> gradient;
-  final Color accent;
+  final String title, subtitle;
+  final Color color;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final showTag = MediaQuery.textScalerOf(context).scale(14) <= 17;
-    final tint = Color.lerp(Colors.white, accent, .07)!;
-    return Semantics(
-      button: true,
-      label: '$title. $subtitle',
-      excludeSemantics: true,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
-          boxShadow: [
-            BoxShadow(
-              color: accent.withValues(alpha: .10),
-              blurRadius: 18,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Material(
-          borderRadius: BorderRadius.circular(22),
-          clipBehavior: Clip.antiAlias,
-          child: Ink(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Colors.white, tint],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              border: Border.all(color: accent.withValues(alpha: .16)),
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: InkWell(
-              onTap: onTap,
-              splashColor: accent.withValues(alpha: .08),
-              highlightColor: accent.withValues(alpha: .04),
-              child: Stack(
-                children: [
-                  // One quiet bubble in the corner.
-                  Positioned(
-                    right: -28,
-                    top: -34,
-                    child: Container(
-                      width: 96,
-                      height: 96,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: accent.withValues(alpha: .05),
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: '$title. $subtitle',
+    excludeSemantics: true,
+    child: Pressable(
+      child: Material(
+        color: color,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: displayStyle(22, color: Colors.white)),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14.5,
+                          height: 1.4,
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 14, 16),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 58,
-                          height: 58,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(18),
-                            gradient: LinearGradient(
-                              colors: gradient,
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: accent.withValues(alpha: .22),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: Icon(icon, color: Colors.white, size: 30),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (showTag) ...[
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: accent.withValues(alpha: .08),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Text(
-                                    tag,
-                                    style: TextStyle(
-                                      color: accent,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: .2,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                              ],
-                              Text(
-                                title,
-                                style: TextStyle(
-                                  color: accent,
-                                  fontSize: 19,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                subtitle,
-                                style: const TextStyle(
-                                  color: Color(0xFF6B7488),
-                                  fontSize: 13.5,
-                                  height: 1.35,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: accent.withValues(alpha: .10),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Icons.arrow_forward_rounded,
-                            color: accent,
-                            size: 20,
-                          ),
-                        ),
-                      ],
-                    ),
+                ),
+                const SizedBox(width: 12),
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
                   ),
-                ],
-              ),
+                  child: Icon(
+                    Icons.arrow_forward_rounded,
+                    color: color,
+                    size: 22,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }

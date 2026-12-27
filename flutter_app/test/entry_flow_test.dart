@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:imaan_akhlaq/app.dart';
+import 'package:imaan_akhlaq/app_theme.dart';
 import 'package:imaan_akhlaq/data/registration.dart';
+import 'package:imaan_akhlaq/entry_kind.dart';
+import 'package:imaan_akhlaq/l10n/language.dart';
+import 'package:imaan_akhlaq/screens/entry_screens.dart';
 import 'package:imaan_akhlaq/screens/learning_experience.dart';
 import 'app_test.dart' show FakeRepository, viewport, enterSection;
 
@@ -12,6 +16,17 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
   await tester.tap(finder);
   await tester.pumpAndSettle();
 }
+
+Future<void> precacheChoiceImages(WidgetTester tester) =>
+    tester.runAsync(() async {
+      final context = tester.element(find.byType(MaterialApp));
+      await precacheImage(
+        const ResizeImage(AssetImage(launchLogo), width: 240),
+        context,
+      );
+      if (!context.mounted) return;
+      await precacheImage(const AssetImage(chooseSpaceArt), context);
+    });
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -39,21 +54,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('choose-individual')), findsOneWidget);
     expect(find.byKey(const Key('choose-school')), findsOneWidget);
-    await tester.runAsync(
-      () => precacheImage(
-        const ResizeImage(
-          AssetImage('assets/images/launch-logo.png'),
-          width: 480,
-        ),
-        tester.element(find.byType(MaterialApp)),
-      ),
-    );
+    await precacheChoiceImages(tester);
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/section-choice.png'),
     );
   });
+  for (final (name, size, scale) in [
+    ('small phone', const Size(320, 640), 1.0),
+    ('small phone with large text', const Size(320, 640), 1.6),
+    ('phone on its side', const Size(844, 390), 1.0),
+    ('computer', const Size(1366, 768), 1.0),
+  ]) {
+    testWidgets('both doors can be reached in both languages: $name', (
+      tester,
+    ) async {
+      viewport(tester, scale: scale);
+      tester.view.physicalSize = size;
+      AppLanguage.instance = AppLanguage(persist: false);
+      addTearDown(() => AppLanguage.instance = AppLanguage(persist: false));
+      final chosen = <AppSection>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appTheme(),
+          home: SectionChoice(onChoose: chosen.add),
+        ),
+      );
+      for (var language = 0; language < 2; language++) {
+        await tap(tester, find.byKey(const Key('choose-individual')));
+        await tap(tester, find.byKey(const Key('choose-school')));
+        expect(tester.takeException(), isNull);
+        await tap(tester, find.byKey(const Key('language-toggle')));
+      }
+      expect(chosen, [
+        AppSection.individual,
+        AppSection.school,
+        AppSection.individual,
+        AppSection.school,
+      ]);
+    });
+  }
   testWidgets('Individual creates an individual account without role cards', (
     tester,
   ) async {
