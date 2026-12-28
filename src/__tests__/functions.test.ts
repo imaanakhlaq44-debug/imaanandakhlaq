@@ -1387,6 +1387,20 @@ describe.skipIf(!HAS_EMULATOR)('Family provisioning and migration', () => {
       expect(invite.status).toBe('pending')
     }, 60000)
 
+    it("refuses a code that names another school's child", async () => {
+      const { family } = await setup()
+      await db.collection('users').doc('far-kid').set({ role: 'student', school_id: 'school-far', name: 'Far' })
+      // Both shapes a dishonest admin could write from the browser.
+      for (const [code, school] of [['STU-FAR22', SCHOOL], ['STU-FAR33', 'school-far']]) {
+        await db.collection('invites').doc(code).set({
+          code, role: 'student', status: 'pending', school_id: school, child_uid: 'far-kid'
+        })
+        await signInAs(family.family_uid)
+        await expect(call('claimChild', { code })).rejects.toThrow(/your school/)
+      }
+      expect((await db.collection('users').doc('far-kid').get()).data()!.family_uid).toBeUndefined()
+    }, 60000)
+
     it('refuses a code that does not exist', async () => {
       const { family } = await setup()
       await signInAs(family.family_uid)

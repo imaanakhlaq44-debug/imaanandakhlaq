@@ -94,3 +94,37 @@ describe('Inline module scripts', () => {
     expect(await load(async () => { throw new Error('denied') })).toBeNull()
   })
 })
+
+describe('Names and codes other people typed', () => {
+  // The admin and teacher pages build rows as HTML strings. A child or a
+  // teacher chooses their own name, photo link and submission ids, so one raw
+  // value there runs a stranger's script with the admin's login.
+  for (const route of ['/admin-dashboard', '/teacher-dashboard']) {
+    it(`never reach an inline handler raw on ${route}`, async () => {
+      const source = (await moduleScriptsFor(route)).join('\n')
+      expect(source.match(/onclick="[^"\n]*\\'' \+ (?!jsArg\()/g)).toBeNull()
+
+      const grab = (name: string) => {
+        const from = source.indexOf(`function ${name}(`)
+        expect(from, `${name} is missing`).toBeGreaterThan(-1)
+        return source.slice(from, source.indexOf('\n  }', from) + 4)
+      }
+      const escapes = source.match(/const HTML_ESCAPES = .*/)?.[0] ?? ''
+      const jsArg = new Function(`${escapes}\n${grab('escapeHtml')}\n${grab('jsArg')}\nreturn jsArg`)()
+      for (const value of ["a');alert(1);('", '"><img src=x>', 'plain', '\\', '&#39;', null]) {
+        const attribute = jsArg(value)
+        expect(attribute).not.toMatch(/["<>']/)
+        // What the browser runs once it has decoded the attribute.
+        const code = attribute.replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+          .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+        expect(JSON.parse(code)).toBe(value ?? '')
+      }
+    })
+  }
+
+  it('never reach the rows raw on /admin-dashboard', async () => {
+    const source = (await moduleScriptsFor('/admin-dashboard')).join('\n')
+    const raw = /' \+ \(?(?:teacher|student|invite|family|kid|tch)\.(?:name|class_id|photoURL|code|username|uid)\b/g
+    expect(source.match(raw)).toBeNull()
+  })
+})

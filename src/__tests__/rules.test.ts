@@ -1443,4 +1443,69 @@ describe.skipIf(!HAS_EMULATOR)('Firestore rules', () => {
       await assertFails(updateDoc(doc(asTeacher(), 'users', TEACHER), { role: 'individual' }))
     })
   })
+
+  describe('one school cannot reach into another', () => {
+    const ADMIN = 'admin-9'
+    const OWN = 'school-9'
+    const as = (uid: string) => env.authenticatedContext(uid).firestore()
+
+    beforeEach(async () => {
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        const db = ctx.firestore()
+        await setDoc(doc(db, 'schools', SCHOOL), { name: 'Victim', admin_uid: 'admin-1' })
+        await setDoc(doc(db, 'users', ADMIN), { role: 'school_admin', school_id: OWN, name: 'A' })
+        await setDoc(doc(db, 'users', 'teacher-9'), { role: 'teacher', school_id: OWN, name: 'T' })
+        await setDoc(doc(db, 'users', SUPER), { role: 'super_admin', name: 'HQ' })
+        await setDoc(doc(db, 'users', 'solo'), { role: 'individual', name: 'Solo' })
+        await setDoc(doc(db, 'invites', 'TCH-99999'), { role: 'teacher', status: 'pending', school_id: OWN })
+      })
+    })
+
+    it('an admin cannot move an invite to another school, by update or overwrite', async () => {
+      const invite = doc(as(ADMIN), 'invites', 'TCH-99999')
+      await assertFails(updateDoc(invite, { school_id: SCHOOL }))
+      await assertFails(setDoc(invite, { role: 'teacher', status: 'pending', school_id: SCHOOL }))
+      await assertFails(setDoc(doc(as(ADMIN), 'invites', 'TCH-88888'), {
+        role: 'teacher', status: 'pending', school_id: SCHOOL
+      }))
+    })
+
+    it('an invite still registers a teacher, marks itself used, and can be deleted', async () => {
+      await assertSucceeds(setDoc(doc(as('new-1'), 'users', 'new-1'), {
+        role: 'teacher', school_id: OWN, invitation_code: 'TCH-99999', name: 'N'
+      }))
+      await assertSucceeds(updateDoc(doc(as('new-1'), 'invites', 'TCH-99999'), {
+        status: 'used', used_by_uid: 'new-1', used_at: '2026-01-01'
+      }))
+      await assertSucceeds(deleteDoc(doc(as(ADMIN), 'invites', 'TCH-99999')))
+      await assertSucceeds(setDoc(doc(as(ADMIN), 'invites', 'TCH-99999'), {
+        role: 'teacher', status: 'pending', school_id: OWN
+      }))
+    })
+
+    it('a teacher cannot attach accounts that merely have no school', async () => {
+      for (const uid of [SUPER, 'solo']) {
+        await assertFails(updateDoc(doc(as('teacher-9'), 'users', uid), { school_id: OWN }))
+      }
+    })
+
+    it('a teacher repairs only a student who redeemed their own school\'s code', async () => {
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        const db = ctx.firestore()
+        const code = (id: string, school: string, uid: string) => setDoc(doc(db, 'invites', id), {
+          role: 'student', status: 'used', school_id: school, used_by_uid: uid
+        })
+        await code('STU-OWN11', OWN, 'lost-1')
+        await code('STU-OTHER', SCHOOL, 'lost-2')
+        await setDoc(doc(db, 'users', 'lost-1'), { role: 'student', invitation_code: 'STU-OWN11' })
+        await setDoc(doc(db, 'users', 'lost-2'), { role: 'student', invitation_code: 'STU-OTHER' })
+        await setDoc(doc(db, 'users', 'lost-3'), { role: 'student', invitation_code: 'STU-OWN11' })
+        await setDoc(doc(db, 'users', 'lost-4'), { role: 'student' })
+      })
+      for (const uid of ['lost-2', 'lost-3', 'lost-4']) {
+        await assertFails(updateDoc(doc(as('teacher-9'), 'users', uid), { school_id: OWN }))
+      }
+      await assertSucceeds(updateDoc(doc(as('teacher-9'), 'users', 'lost-1'), { school_id: OWN }))
+    })
+  })
 })
