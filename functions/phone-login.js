@@ -6,6 +6,8 @@
 // against Firebase Auth, before anything is said; a wrong password and an
 // unknown number get the same empty answer.
 
+const { randomUUID } = require('node:crypto');
+
 // The web app's own Firebase key, which every page of the site already sends.
 // It names the project and unlocks nothing by itself.
 const WEB_API_KEY = 'AIzaSyA4MrV-oXhK_johreyzIucti5RFrKcvyG8';
@@ -70,8 +72,10 @@ function makePhoneLogin({ db, HttpsError, take, clientAddress, checkPassword = p
       for (const email of emails) {
         if (await checkPassword(email, password)) return { email };
       }
-      // An unknown number takes as long to answer as a known one.
-      if (!emails.length) await checkPassword('nobody@phone-login.invalid', password);
+      // An unknown number takes as long to answer as a known one. A new address
+      // every time: Firebase refuses one address after five wrong passwords, and
+      // a refusal here would tell unknown numbers from known ones.
+      if (!emails.length) await checkPassword(randomUUID() + '@phone-login.invalid', password);
     } catch (err) {
       if (err.tooMany) throw tooMany();
       console.error('lookupEmailByPhone:', err.message);
