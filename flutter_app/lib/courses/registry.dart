@@ -1,3 +1,4 @@
+import 'arabic/arabic_course.dart';
 import 'course_entry.dart';
 import 'duas/duas_course.dart';
 import 'hajj/hajj_course.dart';
@@ -25,5 +26,6 @@ CourseEntry? courseEntry(int index) => switch (index) {
   6 => hajjCourse,
   7 => taleemCourse,
   8 => ramadanCourse,
+  9 => arabicCourse,
   _ => null,
 };

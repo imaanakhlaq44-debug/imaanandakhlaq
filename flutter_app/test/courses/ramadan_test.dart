@@ -198,7 +198,7 @@ void main() {
   test('course is registered and opens at index 8', () {
     expect(courseEntry(8), same(ramadanCourse));
     expect(courseEntry(8)!.open('guest'), isA<RamadanCourseScreen>());
-    expect(courses, hasLength(9));
+    expect(courses, hasLength(10));
     expect(courseAccents, hasLength(courses.length));
     expect(courseTints, hasLength(courses.length));
     expect(rewardCourseNames['ramadan'], isNotNull);

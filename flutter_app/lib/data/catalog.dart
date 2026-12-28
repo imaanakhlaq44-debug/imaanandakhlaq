@@ -72,4 +72,9 @@ const courses = [
     'One story and one good deed a day',
     '15 days before Ramadan and 30 days of Ramadan, for ages 6–12.',
   ),
+  CourseInfo(
+    'Arabic · Level 1',
+    'Words, meanings and examples',
+    '139 Arabic words and expressions in 14 lessons, with a quiz.',
+  ),
 ];

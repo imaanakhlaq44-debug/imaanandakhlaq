@@ -21,6 +21,7 @@ section shows "In preparation".
 | Hajj & Umrah | 6 | `lib/courses/hajj/` | `assets/data/courses/hajj-*.json` |
 | Taleem-ul-Islam | 7 | `lib/courses/taleem/` | `assets/data/courses/taleem-*.json` |
 | Children's Ramadan | 8 | `lib/courses/ramadan/` | `assets/data/ramadan-kids.json` (made by `node tool/ramadan/generate.cjs`) |
+| Arabic, Level 1 | 9 | `lib/courses/arabic/` | `assets/data/arabic-level-1.json` (see `tool/arabic/REVIEW.md`) |
 
 Tests go in `test/courses/<course>_test.dart`.
 
