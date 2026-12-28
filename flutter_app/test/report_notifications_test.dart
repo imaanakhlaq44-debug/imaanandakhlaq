@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:imaan_akhlaq/data/checklist_cloud.dart';
@@ -49,6 +50,14 @@ class MemoryStore implements ReportDeviceStore {
 }
 
 void main() {
+  test('the weekly report is offered on Android, not on iPhone yet', () {
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    expect(weeklyReportOffered, isTrue);
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    expect(weeklyReportOffered, isFalse);
+  });
+
   late FakePush push;
   late MemoryStore store;
   ReportNotifications report() =>

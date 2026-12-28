@@ -53,7 +53,7 @@ class FamilyScreen extends StatefulWidget {
 class _FamilyScreenState extends State<FamilyScreen> {
   // The weekly habits report on this phone (signed-in families only).
   late final ReportNotifications? _report = switch (widget.repository) {
-    final FirebaseRepository r => ReportNotifications(
+    final FirebaseRepository r when weeklyReportOffered => ReportNotifications(
       store: FirebaseReportDeviceStore(r.db, r.functions),
       familyUid: widget.account.uid,
       push: FirebasePushDevice(),

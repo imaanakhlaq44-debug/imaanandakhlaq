@@ -76,6 +76,12 @@ class FirebasePushDevice implements PushDevice {
   Future<void> forget() => _messaging.deleteToken();
 }
 
+/// Whether this device can get the weekly report. The iPhone app has no
+/// Apple push setup yet (the Push Notifications capability and an APNs key in
+/// Firebase), so its switch could never turn on and is not shown there.
+bool get weeklyReportOffered =>
+    kIsWeb || defaultTargetPlatform != TargetPlatform.iOS;
+
 /// Why turning the weekly report on did not work.
 enum ReportProblem { notAllowed, unavailable }
 
