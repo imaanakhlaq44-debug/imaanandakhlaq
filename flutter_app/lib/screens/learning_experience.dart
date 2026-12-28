@@ -8,6 +8,8 @@ import '../data/small_actions.dart';
 import '../domain.dart';
 import 'book_cover.dart';
 import 'hadith_screen.dart';
+import '../courses/arabic/arabic_kit.dart'
+    show ArabicBanner, DaadMark, arabicAccent, arabicTint;
 import '../courses/ramadan/ramadan_banner.dart';
 import '../courses/ramadan/ramadan_kit.dart'
     show DayPicture, ramadanAccent, ramadanTint;
@@ -57,6 +59,7 @@ const courseTints = [
   Color(0xFFE0F2E7),
   Color(0xFFFFECD7),
   ramadanTint,
+  arabicTint,
 ];
 
 /// The atlas is drawn in native clipping widgets, not eight separate downloads.
@@ -66,7 +69,9 @@ class CourseArtwork extends StatelessWidget {
   final int index;
   final double size;
   @override
-  Widget build(BuildContext context) => index == 8
+  Widget build(BuildContext context) => index == 9
+      ? DaadMark(size: size)
+      : index == 8
       // Children's Ramadan came after the atlas was drawn.
       ? DayPicture('crescent', size: size)
       : SizedBox(
@@ -107,6 +112,7 @@ const courseAccents = [
   Color(0xFF1F8A5B), // Hajj & Umrah
   Color(0xFFD9822B), // Taleem-ul-Islam
   ramadanAccent, // Children's Ramadan
+  arabicAccent, // Arabic
 ];
 
 class LearningDashboard extends StatelessWidget {
@@ -241,6 +247,16 @@ class LearningDashboard extends StatelessWidget {
               child: Reveal(
                 index: count + 1,
                 child: RamadanBanner(onTap: () => onCourse(8)),
+              ),
+            ),
+          ),
+        if (rewardScope != null)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            sliver: SliverToBoxAdapter(
+              child: Reveal(
+                index: count + 1,
+                child: ArabicBanner(onTap: () => onCourse(9)),
               ),
             ),
           ),
