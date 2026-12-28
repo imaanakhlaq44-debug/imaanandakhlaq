@@ -1,9 +1,21 @@
 # iPhone (App Store) release checklist
 
-Status on 5 Dec 2026: the iOS Runner project exists (bundle ID
-`com.imaanakhlaq`, iOS 15+, iPhone only for the first release). It has never been built,
-signed or uploaded. Windows cannot build iOS; a Mac with Xcode or a cloud
-Mac build service (Codemagic, GitHub Actions macOS runner) is required.
+Status on 28 Dec 2026: version 2.0.3 (build 67) has been on the App Store
+since 16 Dec 2026 (bundle ID `com.imaanakhlaq`, iOS 15+, iPhone only).
+2.0.4 is prepared: it brings Children's Ramadan and the new sign-in and
+dashboard design that Android got in 2.0.4. Windows cannot build iOS; the
+GitHub workflow in section C does.
+
+For each new version: raise `version` in `pubspec.yaml`, run the workflow,
+add the version in App Store Connect, paste "What's New", choose the build
+and submit. Once it is live, raise `ios.latest` in `public/app-update.json`
+to its build number.
+
+**Weekly report notifications are hidden on iPhone** (`weeklyReportOffered`
+in `lib/data/report_notifications.dart`). To offer them: turn on Push
+Notifications for the App ID, add `aps-environment` to
+`Runner.entitlements`, upload an APNs key to Firebase Cloud Messaging, then
+remove that check.
 
 ## A. Code changes Apple review will require
 
@@ -70,7 +82,7 @@ open ios/Runner.xcworkspace   # Runner target → Signing & Capabilities → cho
 flutter build ipa --release \
   --dart-define-from-file=config/firebase.ios.local.json \
   --dart-define=LEARNING_JOURNEY_RELEASE=true \
-  --build-name=2.0.2 --build-number=65
+  --build-number=68
 ```
 
 Upload `build/ios/ipa/*.ipa` with Transporter or Xcode Organizer, then send
