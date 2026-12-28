@@ -4201,9 +4201,11 @@
     void msg;
   }
 
-  // An invite code IS the secret: the /invites/{code} rule is `allow get: if
-  // true`, so anyone holding the exact code can read it and register against
-  // it. The old generator was Math.random().toString(36).substr(2,5) — about
+  // An invite code IS the secret: the /invites/{code} rule lets anyone holding
+  // the exact code read it and register against it, as long as it is at least
+  // 14 characters. Make them shorter here and nobody can use them.
+  //
+  // The old generator was Math.random().toString(36).substr(2,5) — about
   // 26 bits, non-cryptographic, and every write path uses setDoc/batch.set,
   // which SILENTLY OVERWRITES an existing doc. Around 10k invites that was a
   // better-than-even chance of one roster row clobbering another, leaving two

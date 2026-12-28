@@ -70,7 +70,9 @@ const call = <T = any>(name: string, data: any = {}) =>
  * a fixed sleep would either be flaky or slow, and usually both.
  */
 async function waitFor<T>(read: () => Promise<T>, want: (value: T) => boolean, label = 'condition') {
-  for (let i = 0; i < 50; i++) {
+  // Twenty seconds: the first trigger of a run also starts its function, which
+  // alone can take more than five on a busy computer.
+  for (let i = 0; i < 200; i++) {
     const value = await read()
     if (want(value)) return value
     await new Promise((r) => setTimeout(r, 100))
@@ -2157,4 +2159,29 @@ describe.skipIf(!HAS_EMULATOR)('Family provisioning and migration', () => {
     }, 60000)
   })
 
+  describe('phone login', () => {
+    const phone = '+923001234567'
+    beforeEach(async () => {
+      for (const [uid, email, password] of [['p-1', 'one@example.test', 'right-pass-1'], ['p-2', 'two@example.test', 'right-pass-2']]) {
+        await adminAuth(adminApp).createUser({ uid, email, password })
+        await db.collection('users').doc(uid).set({ role: 'individual', email, phone, name: uid })
+      }
+    })
+
+    it('gives the email only to somebody who knows the password', async () => {
+      expect(await call('lookupEmailByPhone', { phone })).toEqual({ email: null })
+      expect(await call('lookupEmailByPhone', { phone, password: 'wrong' })).toEqual({ email: null })
+      expect(await call('lookupEmailByPhone', { phone: '+920000000000', password: 'wrong' })).toEqual({ email: null })
+      expect(await call('lookupEmailByPhone', { phone, password: 'right-pass-1' })).toEqual({ email: 'one@example.test' })
+      // The same number typed by somebody else does not get in the way.
+      expect(await call('lookupEmailByPhone', { phone: '923001234567', password: 'right-pass-2' })).toEqual({ email: 'two@example.test' })
+    }, 60000)
+
+    it('stops after ten tries at one number', async () => {
+      const answers = []
+      for (let i = 0; i < 12; i++) answers.push(await call('lookupEmailByPhone', { phone, password: 'wrong' }).then(() => 'answered', (e) => String(e.code)))
+      expect(answers.slice(0, 10)).toEqual(Array(10).fill('answered'))
+      expect(answers.slice(10)).toEqual(Array(2).fill('functions/resource-exhausted'))
+    }, 60000)
+  })
 })
