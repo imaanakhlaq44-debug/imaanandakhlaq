@@ -66,43 +66,18 @@ exports.sendMyWeeklyReport = onCall({ cors: true }, async (request) => {
 });
 
 /**
- * Phone-number login: resolve a phone number to the account email.
- *
- * This replaces the old world-readable /users collection — clients could
- * previously query any user's data directly. Now the collection is locked
- * down by Firestore rules and this function exposes ONLY the email of an
- * exact phone match, nothing else.
+ * Phone-number login. Gives back the email of the account with this phone
+ * number, only to a caller who also sends that account's password.
+ * See phone-login.js.
  *
  * Callable protocol (works with httpsCallable or a plain POST):
- *   POST { data: { phone: "+92300..." } }  ->  { result: { email: "..." | null } }
+ *   POST { data: { phone: "+92300...", password: "..." } }
+ *     ->  { result: { email: "..." | null } }
  */
-exports.lookupEmailByPhone = onCall({ cors: true }, async (request) => {
-  const raw = String((request.data && request.data.phone) || '').trim();
-
-  // Accept digits, +, spaces, dashes, parentheses — same shapes the app collects.
-  if (raw.length < 7 || raw.length > 20 || !/^\+?[\d\s\-()]+$/.test(raw)) {
-    throw new HttpsError('invalid-argument', 'Invalid phone number.');
-  }
-
-  // Registration stored phones verbatim, sometimes with and sometimes
-  // without a leading +, so try both forms.
-  const candidates = [raw];
-  candidates.push(raw.startsWith('+') ? raw.slice(1) : '+' + raw);
-
-  for (const phone of candidates) {
-    const snap = await db
-      .collection('users')
-      .where('phone', '==', phone)
-      .limit(1)
-      .get();
-    if (!snap.empty) {
-      const email = snap.docs[0].get('email');
-      if (email) return { email };
-    }
-  }
-
-  return { email: null };
-});
+const { makeRateLimiter, clientAddress } = require('./rate-limit');
+const { makePhoneLogin } = require('./phone-login');
+const takeAttempt = makeRateLimiter({ db });
+exports.lookupEmailByPhone = onCall({ cors: true }, makePhoneLogin({ db, HttpsError, take: takeAttempt, clientAddress }));
 
 /**
  * Individual (free-trial) signups: the trial deadline is stamped by the
@@ -2870,6 +2845,13 @@ const SCHOOL_TOKEN_LENGTH = 8;
 const PIN_LENGTH = 4;
 const PIN_MAX_FAILS = 5;
 const PIN_LOCK_MINUTES = 15;
+const PIN_LOCK_MAX_MINUTES = 24 * 60;
+
+// Every PIN try from one connection, whichever child it names. Wide enough for
+// a whole school behind one router on activity day; it is there so that one
+// script cannot walk the roll numbers, five tries each, instead of the PINs.
+const PIN_TRIES_PER_ADDRESS = 200;
+const PIN_TRIES_PER_ADDRESS_DAY = 1000;
 
 // 64 bytes out of scrypt. A 4-digit PIN has so little entropy of its own that
 // everything protecting it has to come from the work factor and the lockout.
@@ -3402,7 +3384,7 @@ exports.resetStudentPin = onCall({ cors: true }, async (request) => {
   await snap.ref.update({ pin_hash: hashPin(pin, salt), pin_salt: salt, pin_set_at: nowIso() });
 
   // A fresh PIN should not inherit a lockout the old one earned.
-  await db.collection('pin_attempts').doc(snap.get('school_id') + '_' + snap.get('roll_no')).delete().catch(() => {});
+  await db.collection('pin_attempts').doc(snap.get('school_id') + '_' + String(snap.get('roll_no')).replace(/\//g, '_')).delete().catch(() => {});
 
   return { student_uid: uid, roll_no: String(snap.get('roll_no')), pin: pin };
 });
@@ -3415,10 +3397,12 @@ exports.resetStudentPin = onCall({ cors: true }, async (request) => {
  * firestore.rules applies unchanged. ORG_PORTAL_PLAN.md section 1.2 has why
  * this is a real session rather than a side channel.
  *
- * Four digits are only safe because of the lockout below: five tries every
- * fifteen minutes is eighty years to walk ten thousand PINs. The counter is
- * per child, never per school — one child fumbling must not lock a classroom
- * out on activity day.
+ * Four digits are only safe because of the lockout below. Five tries every
+ * fifteen minutes would walk all ten thousand PINs in three weeks, so each
+ * lock in a row is twice as long as the one before, up to a day: from there it
+ * is five tries a day, more than five years. A right PIN or a new one from the
+ * teacher clears it. The counter is per child, never per school — one child
+ * fumbling must not lock a classroom out on activity day.
  */
 exports.studentSignIn = onCall({ cors: true, ...PIN_HASHING }, async (request) => {
   const data = request.data || {};
@@ -3432,16 +3416,42 @@ exports.studentSignIn = onCall({ cors: true, ...PIN_HASHING }, async (request) =
 
   if (!token || !rollNo || !pin) throw wrong;
 
+  const tooMany = new HttpsError('resource-exhausted', 'Too many wrong tries. Try again later, or ask your teacher for a new PIN.');
+  const address = clientAddress(request);
+  if (!(await takeAttempt('pin:' + address, PIN_TRIES_PER_ADDRESS, PIN_LOCK_MINUTES * 60000)) ||
+      !(await takeAttempt('pin-day:' + address, PIN_TRIES_PER_ADDRESS_DAY, 24 * 60 * 60000))) {
+    throw tooMany;
+  }
+
   const linkSnap = await db.collection('school_links').doc(token).get();
   if (!linkSnap.exists) throw wrong;
   const schoolId = linkSnap.get('school_id');
 
-  const attemptsRef = db.collection('pin_attempts').doc(schoolId + '_' + rollNo);
-  const attempts = await attemptsRef.get();
-  const lockedUntil = attempts.exists ? attempts.get('locked_until') : null;
-  if (lockedUntil && new Date(lockedUntil) > new Date()) {
-    throw new HttpsError('resource-exhausted', 'Too many wrong tries. Try again in a few minutes, or ask your teacher.');
-  }
+  // The try is counted BEFORE the PIN is looked at, in a transaction. Counting
+  // after a wrong answer let a hundred guesses sent together all read the same
+  // "no fails yet" and all be checked.
+  //
+  // Keyed on the roll number rather than the student, so guessing a roll
+  // number that does not exist is rate limited too.
+  const attemptsRef = db.collection('pin_attempts').doc(schoolId + '_' + rollNo.replace(/\//g, '_'));
+  const allowed = await db.runTransaction(async (tx) => {
+    const attempts = await tx.get(attemptsRef);
+    const lockedUntil = attempts.exists ? attempts.get('locked_until') : null;
+    if (lockedUntil && new Date(lockedUntil) > new Date()) return false;
+
+    const fails = (attempts.exists ? (attempts.get('fails') || 0) : 0) + 1;
+    const update = { fails: fails, last_attempt_at: nowIso() };
+    if (fails >= PIN_MAX_FAILS) {
+      const locks = attempts.get('locks') || 0;
+      const minutes = Math.min(PIN_LOCK_MINUTES * Math.pow(2, Math.min(locks, 10)), PIN_LOCK_MAX_MINUTES);
+      update.locked_until = new Date(Date.now() + minutes * 60000).toISOString();
+      update.locks = locks + 1;
+      update.fails = 0;
+    }
+    tx.set(attemptsRef, update, { merge: true });
+    return true;
+  });
+  if (!allowed) throw tooMany;
 
   const studentSnap = await db.collection('users')
     .where('school_id', '==', schoolId)
@@ -3451,20 +3461,7 @@ exports.studentSignIn = onCall({ cors: true, ...PIN_HASHING }, async (request) =
     .get();
 
   const student = studentSnap.empty ? null : studentSnap.docs[0];
-  const ok = student && pinMatches(pin, student.get('pin_salt'), student.get('pin_hash'));
-
-  if (!ok) {
-    // Keyed on the roll number rather than the student, so guessing a roll
-    // number that does not exist is rate limited too.
-    const fails = (attempts.exists ? (attempts.get('fails') || 0) : 0) + 1;
-    const update = { fails: fails, last_attempt_at: nowIso() };
-    if (fails >= PIN_MAX_FAILS) {
-      update.locked_until = new Date(Date.now() + PIN_LOCK_MINUTES * 60000).toISOString();
-      update.fails = 0;
-    }
-    await attemptsRef.set(update, { merge: true });
-    throw wrong;
-  }
+  if (!student || !pinMatches(pin, student.get('pin_salt'), student.get('pin_hash'))) throw wrong;
 
   await attemptsRef.delete().catch(() => {});
 

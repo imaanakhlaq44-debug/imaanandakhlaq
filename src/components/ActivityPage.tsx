@@ -735,7 +735,7 @@ export const ActivityPage = () => html`
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-app.js";
   import { getAuth, connectAuthEmulator, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-auth.js";
-  import { getFirestore, connectFirestoreEmulator, doc, getDoc, updateDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore.js";
+  import { getFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, runTransaction } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore.js";
   import { getStorage, connectStorageEmulator, ref as storageRef, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-storage.js";
 
   const firebaseConfig = ${raw(firebaseConfigJS)};
@@ -2144,26 +2144,42 @@ export const ActivityPage = () => html`
           existingSubmission: !!existingSub
         });
 
-        if (currentUser.role === 'individual') {
-           if (!state.completed.includes(chapterId)) state.completed.push(chapterId);
-           if (!state.parent_approved) state.parent_approved = [];
-           if (!state.teacher_approved) state.teacher_approved = [];
-           
-           if (!state.parent_approved.includes(chapterId)) state.parent_approved.push(chapterId);
-           if (!state.teacher_approved.includes(chapterId)) {
-               state.teacher_approved.push(chapterId);
-               state.points = (state.points || 0) + 50;
-               state.unlockedCount = (state.unlockedCount || 1) + 1;
-           }
-           await updateDoc(doc(db, "users", learnerUid()), { game_state: state });
-           
+        // Progress is added to what is saved NOW, not to the copy this page
+        // read when it opened: a teacher may have approved another chapter since,
+        // and writing the old copy back would take that approval away.
+        const selfStudy = currentUser.role === 'individual';
+        const learnerRef = doc(db, "users", learnerUid());
+        state = await runTransaction(db, async (tx) => {
+          const saved = (await tx.get(learnerRef)).data() || {};
+          const next = Object.assign({}, saved.game_state || { points: 50, unlockedCount: 1 });
+          ['completed', 'parent_approved', 'teacher_approved'].forEach((key) => {
+            next[key] = Array.isArray(next[key]) ? next[key].slice() : [];
+          });
+          let changed = false;
+          // Set on this page by the family lessons a self-study child has just
+          // finished, so the next chapter shows the lessons after them.
+          if (state.parent_content_index > (next.parent_content_index || 0)) {
+            next.parent_content_index = state.parent_content_index;
+            changed = true;
+          }
+          if (!next.completed.includes(chapterId)) {
+            next.completed.push(chapterId);
+            changed = true;
+          }
+          if (selfStudy && !next.teacher_approved.includes(chapterId)) {
+            if (!next.parent_approved.includes(chapterId)) next.parent_approved.push(chapterId);
+            next.teacher_approved.push(chapterId);
+            next.points = (next.points || 0) + 50;
+            next.unlockedCount = (next.unlockedCount || 1) + 1;
+            changed = true;
+          }
+          if (changed) tx.update(learnerRef, { game_state: next });
+          return next;
+        });
+
+        if (selfStudy) {
            alertBox.innerHTML = '<i class="fas fa-star text-warning"></i> Task Completed! You earned 50 points!<br><a href="/student-activities" class="btn btn-sm btn-success mt-3">Back to Dashboard</a>';
         } else {
-           // Add to completed (Pending Review) in game state
-           if (!state.completed.includes(chapterId)) {
-             state.completed.push(chapterId);
-             await updateDoc(doc(db, "users", learnerUid()), { game_state: state });
-           }
            alertBox.innerHTML = '<i class="fas fa-clock text-warning"></i> Chapter task submitted! Waiting for <b>Review</b>.<br><a href="/student-activities" class="btn btn-sm btn-success mt-3">Back to Dashboard</a>';
         }
 

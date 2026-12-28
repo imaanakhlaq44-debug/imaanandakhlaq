@@ -475,6 +475,32 @@ describe.skipIf(!HAS_EMULATOR)('Organisation portals', () => {
       expect(badRoll).toBe(badPin)
     }, 60000)
 
+    it('counts guesses sent all at once, and each lock is longer than the last', async () => {
+      const { school, roll_no, pin } = await seedChild()
+      const token = tokenOf(school.student_path)
+      const wrongPin = pin === '0000' ? '1111' : '0000'
+      const guess = () => codeOf(call('studentSignIn', { school_token: token, roll_no, pin: wrongPin }))
+
+      const codes = await Promise.all(Array.from({ length: 12 }, guess))
+      expect(codes.filter((c) => c === 'functions/permission-denied').length).toBeLessThanOrEqual(5)
+
+      const row = db.collection('pin_attempts').doc(school.school_id + '_' + roll_no)
+      const minutes = async () =>
+        Math.round((new Date((await row.get()).get('locked_until')).getTime() - Date.now()) / 60000)
+      // Contention may refuse some of the twelve outright; finish the five.
+      for (let i = 0; i < 5 && !(await row.get()).get('locked_until'); i++) await guess()
+      expect(await minutes()).toBe(15)
+
+      await row.update({ locked_until: new Date(0).toISOString() })
+      for (let i = 0; i < 5; i++) await guess()
+      expect(await minutes()).toBe(30)
+
+      // The right PIN after the wait clears the whole count.
+      await row.update({ locked_until: new Date(0).toISOString() })
+      await call('studentSignIn', { school_token: token, roll_no, pin })
+      expect((await row.get()).exists).toBe(false)
+    }, 60000)
+
     it('locks the child out after five wrong PINs, and only that child', async () => {
       const { school, uid, roll_no, pin } = await seedChild()
       const token = tokenOf(school.student_path)

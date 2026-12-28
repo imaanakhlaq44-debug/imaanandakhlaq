@@ -11,10 +11,14 @@ const TOKEN = 'token-' + 'x'.repeat(40);
 function setup(body, { status = 200, fail = false } = {}) {
   const docs = new Map();
   const db = {
-    collection: (c) => ({
-      doc: (id) => ({
-        set: async (data) => docs.set(`${c}/${id}`, { ...(docs.get(`${c}/${id}`) || {}), ...data }),
-      }),
+    collection: (c) => ({ doc: (id) => `${c}/${id}` }),
+    runTransaction: async (work) => work({
+      get: async (key) => ({ exists: docs.has(key), get: (field) => (docs.get(key) || {})[field] }),
+      set: (key, data) => {
+        const old = docs.get(key) || {};
+        const individual = data.individual && { ...(old.individual || {}), ...data.individual };
+        docs.set(key, { ...old, ...data, ...(individual ? { individual } : {}) });
+      },
     }),
   };
   const calls = [];
@@ -46,6 +50,26 @@ test('an active Play subscription unlocks and is recorded for the account', asyn
   assert.equal(e.expiryTime, '2026-12-16T12:00:00.000Z');
   assert.equal(e.tokenHash.length, 64);
   assert.equal(JSON.stringify(e).includes(TOKEN), false, 'raw token never in the readable doc');
+});
+
+test('one subscription unlocks one account', async () => {
+  const { verify, docs } = setup(activeBody);
+  await verify({ auth: { uid: 'buyer' }, data: { purchaseToken: TOKEN } });
+  const r = await verify({ auth: { uid: 'friend' }, data: { purchaseToken: TOKEN } });
+  assert.equal(r.active, true, 'the phone still hears what Play says');
+  assert.equal(docs.has('entitlements/friend'), false);
+  assert.equal([...docs].find(([k]) => k.startsWith('play_tokens/'))[1].uid, 'buyer');
+  await verify({ auth: { uid: 'buyer' }, data: { purchaseToken: TOKEN } });
+  assert.equal(docs.get('entitlements/buyer').individual.active, true);
+});
+
+test('an account unlocked by a token that is not its own is locked again', async () => {
+  const { verify, docs } = setup(activeBody);
+  await verify({ auth: { uid: 'buyer' }, data: { purchaseToken: TOKEN } });
+  const { tokenHash } = docs.get('entitlements/buyer').individual;
+  docs.set('entitlements/friend', { individual: { active: true, tokenHash } });
+  await verify({ auth: { uid: 'friend' }, data: { purchaseToken: TOKEN } });
+  assert.equal(docs.get('entitlements/friend').individual.active, false);
 });
 
 test('guests are verified without writing anything', async () => {

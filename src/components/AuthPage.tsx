@@ -1457,14 +1457,14 @@ export const AuthPage = () => html`
       req.send(body ? JSON.stringify(body) : null);
     }
 
-    function lookupEmailByPhone(phone, done) {
-      // Privacy-preserving lookup via Cloud Function — direct queries on the
-      // /users collection are blocked by Firestore rules. The function tries
-      // both +/no-+ variants itself and returns only the matched email.
+    function lookupEmailByPhone(phone, password, done) {
+      // The Cloud Function gives an email back only for the right password, so
+      // a phone number alone tells a stranger nothing. It tries both +/no-+
+      // variants itself.
       var fnUrl = 'https://us-central1-' + FIREBASE_PROJECT_ID + '.cloudfunctions.net/lookupEmailByPhone';
-      xhrJson('POST', fnUrl, { data: { phone: phone } }, null, function (err, data) {
+      xhrJson('POST', fnUrl, { data: { phone: phone, password: password } }, null, function (err, data) {
         if (err || !data || !data.result) {
-          done('');
+          done('', err && err.error && err.error.status !== 'INTERNAL' && err.error.message !== 'NETWORK_ERROR' ? err.error.message : '');
           return;
         }
         done(data.result.email || '');
@@ -1609,9 +1609,9 @@ export const AuthPage = () => html`
       }
 
       var normalizedPhone = normalizePhone(rawId);
-      lookupEmailByPhone(normalizedPhone, function (email) {
+      lookupEmailByPhone(normalizedPhone, pw, function (email, problem) {
         if (!email) {
-          showToastCompat('No account found for this phone number. Try email login.', 'error');
+          showToastCompat(problem || 'That phone number and password do not match. Try your email instead.', 'error');
           return;
         }
         signInWithEmail(email, pw, completeLogin, function (msg) {
@@ -2117,6 +2117,15 @@ export const AuthPage = () => html`
     if (pw !== pw2) return showToast('Passwords do not match', 'error');
     if (!rawCode.startsWith(pre + '-')) return showToast('Wrong code format. Code must start with ' + pre + '-', 'error');
 
+    // Codes made by the school dashboard have ten characters after the dash. A
+    // child's five-character code is redeemed on the family dashboard, and
+    // firestore.rules answers nobody who asks about a code that short.
+    if (rawCode.length < 14) {
+      return showToast(role === 'student'
+        ? 'This looks like a child code. Sign in with your PAR- family account and add the child there, or ask the school for a new code.'
+        : 'This code is too old to use. Please ask the school for a new one.', 'error');
+    }
+
     showToast('Validating code...', 'success');
 
     let inviteData = null;
@@ -2249,29 +2258,32 @@ export const AuthPage = () => html`
         const id = rawId.replace(/[^0-9+]/g, '');
         if (!id) return showToast('Please enter a valid email or phone number', 'error');
         let matchedEmail = '';
+        let lookupProblem = '';
 
-        // Privacy-preserving lookup via Cloud Function — direct queries on
-        // /users are blocked by Firestore rules. The function checks both
-        // +/no-+ variants and returns only the matched email.
+        // The Cloud Function gives an email back only for the right password,
+        // so a phone number alone tells a stranger nothing.
         try {
           const fnUrl = 'https://us-central1-' + firebaseConfig.projectId + '.cloudfunctions.net/lookupEmailByPhone';
           const resp = await fetch(fnUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ data: { phone: id } })
+            body: JSON.stringify({ data: { phone: id, password: pw } })
           });
           if (resp.ok) {
             const json = await resp.json();
             if (json && json.result && json.result.email) {
               matchedEmail = json.result.email;
             }
+          } else if (resp.status === 429 || resp.status === 503) {
+            const json = await resp.json().catch(() => null);
+            lookupProblem = (json && json.error && json.error.message) || '';
           }
         } catch (fnErr) {
           console.warn('Phone lookup failed:', fnErr);
         }
 
         if (!matchedEmail) {
-          return showToast('No account found for this phone number. Try using your email instead.', 'error');
+          return showToast(lookupProblem || 'That phone number and password do not match. Try using your email instead.', 'error');
         }
         emailToUse = matchedEmail;
       }

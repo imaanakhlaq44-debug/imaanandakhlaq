@@ -1457,28 +1457,28 @@ describe.skipIf(!HAS_EMULATOR)('Firestore rules', () => {
         await setDoc(doc(db, 'users', 'teacher-9'), { role: 'teacher', school_id: OWN, name: 'T' })
         await setDoc(doc(db, 'users', SUPER), { role: 'super_admin', name: 'HQ' })
         await setDoc(doc(db, 'users', 'solo'), { role: 'individual', name: 'Solo' })
-        await setDoc(doc(db, 'invites', 'TCH-99999'), { role: 'teacher', status: 'pending', school_id: OWN })
+        await setDoc(doc(db, 'invites', 'TCH-9999999999'), { role: 'teacher', status: 'pending', school_id: OWN })
       })
     })
 
     it('an admin cannot move an invite to another school, by update or overwrite', async () => {
-      const invite = doc(as(ADMIN), 'invites', 'TCH-99999')
+      const invite = doc(as(ADMIN), 'invites', 'TCH-9999999999')
       await assertFails(updateDoc(invite, { school_id: SCHOOL }))
       await assertFails(setDoc(invite, { role: 'teacher', status: 'pending', school_id: SCHOOL }))
-      await assertFails(setDoc(doc(as(ADMIN), 'invites', 'TCH-88888'), {
+      await assertFails(setDoc(doc(as(ADMIN), 'invites', 'TCH-8888888888'), {
         role: 'teacher', status: 'pending', school_id: SCHOOL
       }))
     })
 
     it('an invite still registers a teacher, marks itself used, and can be deleted', async () => {
       await assertSucceeds(setDoc(doc(as('new-1'), 'users', 'new-1'), {
-        role: 'teacher', school_id: OWN, invitation_code: 'TCH-99999', name: 'N'
+        role: 'teacher', school_id: OWN, invitation_code: 'TCH-9999999999', name: 'N'
       }))
-      await assertSucceeds(updateDoc(doc(as('new-1'), 'invites', 'TCH-99999'), {
+      await assertSucceeds(updateDoc(doc(as('new-1'), 'invites', 'TCH-9999999999'), {
         status: 'used', used_by_uid: 'new-1', used_at: '2026-01-01'
       }))
-      await assertSucceeds(deleteDoc(doc(as(ADMIN), 'invites', 'TCH-99999')))
-      await assertSucceeds(setDoc(doc(as(ADMIN), 'invites', 'TCH-99999'), {
+      await assertSucceeds(deleteDoc(doc(as(ADMIN), 'invites', 'TCH-9999999999')))
+      await assertSucceeds(setDoc(doc(as(ADMIN), 'invites', 'TCH-9999999999'), {
         role: 'teacher', status: 'pending', school_id: OWN
       }))
     })
@@ -1506,6 +1506,146 @@ describe.skipIf(!HAS_EMULATOR)('Firestore rules', () => {
         await assertFails(updateDoc(doc(as('teacher-9'), 'users', uid), { school_id: OWN }))
       }
       await assertSucceeds(updateDoc(doc(as('teacher-9'), 'users', 'lost-1'), { school_id: OWN }))
+    })
+  })
+
+  describe('nobody marks their own work, points or school', () => {
+    const SOLO = 'solo-1'
+    const STRANGER = 'stranger-1'
+    const as = (uid: string) => env.authenticatedContext(uid).firestore()
+    const seed = (path: string, data: object) =>
+      env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), path), data))
+    const sheet = (over: object = {}) => ({
+      student_uid: LEGACY_STUDENT, school_id: SCHOOL, chapter_id: 'c9',
+      reviewStatus: 'pending_teacher', teacherApprovedAt: null, ...over
+    })
+    const game = (points: number, approved: string[] = [], over: object = {}) => ({
+      points, unlockedCount: 1 + approved.length, completed: approved, parent_approved: [],
+      teacher_approved: approved, ...over
+    })
+
+    beforeEach(async () => {
+      await seed('users/' + SOLO, { role: 'individual', name: 'Solo' })
+      await seed('users/' + STRANGER, { role: 'individual', name: 'Stranger' })
+    })
+
+    it('a student hands in a sheet but never an approved one', async () => {
+      const mine = doc(asLegacy(), 'activity_submissions', LEGACY_STUDENT + '_c9')
+      await assertFails(setDoc(mine, sheet({ reviewStatus: 'teacher_approved' })))
+      await assertFails(setDoc(mine, sheet({ teacherApprovedAt: '2026-12-28' })))
+      await assertFails(setDoc(mine, sheet({ source: 'paper', recorded_by: TEACHER })))
+      await assertSucceeds(setDoc(mine, sheet()))
+      await assertSucceeds(setDoc(mine, sheet({ discussionText: 'again' })))
+      await assertFails(updateDoc(mine, { teacherApprovedAt: '2026-12-28' }))
+    })
+
+    it('work goes to the learner\'s own school and no other', async () => {
+      const id = STRANGER + '_c9'
+      for (const coll of ['activity_submissions', 'activity_attendance']) {
+        await assertFails(setDoc(doc(as(STRANGER), coll, id), sheet({ student_uid: STRANGER })))
+        await assertSucceeds(setDoc(doc(as(STRANGER), coll, id), sheet({ student_uid: STRANGER, school_id: '' })))
+        await assertFails(updateDoc(doc(as(STRANGER), coll, id), { school_id: SCHOOL }))
+      }
+      const habit = {
+        student_uid: STRANGER, school_id: SCHOOL, status: 'pending', house: 'sidq', habit_id: 'h',
+        log_date: '2026-12-28', reflection_text: 'x'.repeat(60), reflection_key: 'k'
+      }
+      await assertFails(setDoc(doc(as(STRANGER), 'habit_logs', STRANGER + '_1'), habit))
+      const { school_id, ...none } = habit
+      await assertSucceeds(setDoc(doc(as(STRANGER), 'habit_logs', STRANGER + '_1'), none))
+      const entry = {
+        student_uid: STRANGER, school_id: SCHOOL, status: 'pending', house: 'sidq',
+        category_id: 'c', description: 'x'.repeat(60)
+      }
+      await assertFails(setDoc(doc(as(STRANGER), 'credit_entries', 'e1'), entry))
+    })
+
+    it('a family writes only for its own child, whatever family_uid it types', async () => {
+      const work = (child: string) => sheet({ student_uid: child, family_uid: FAMILY })
+      await assertSucceeds(setDoc(doc(asFamily(), 'activity_submissions', CHILD + '_c9'), work(CHILD)))
+      await assertFails(setDoc(doc(asFamily(), 'activity_submissions', OUTSIDER_CHILD + '_c9'), work(OUTSIDER_CHILD)))
+      await assertFails(setDoc(doc(asFamily(), 'activity_attendance', OUTSIDER_CHILD + '_c9'), work(OUTSIDER_CHILD)))
+      await assertFails(setDoc(doc(asFamily(), 'activity_drafts', 'draft_' + OUTSIDER_CHILD + '_c9'), work(OUTSIDER_CHILD)))
+      await assertSucceeds(setDoc(doc(asFamily(), 'activity_drafts', 'draft_' + CHILD + '_c9_d1'), work(CHILD)))
+    })
+
+    it('nobody takes the document id another child saves under', async () => {
+      const mine = sheet({ student_uid: STRANGER, school_id: '' })
+      await assertFails(setDoc(doc(as(STRANGER), 'activity_submissions', CHILD + '_c9'), mine))
+      await assertFails(setDoc(doc(as(STRANGER), 'activity_drafts', 'flutter_' + CHILD + '_c9'), mine))
+      await assertFails(setDoc(doc(as(STRANGER), 'activity_attendance', CHILD + '_c9_1'), mine))
+    })
+
+    it('a teacher cannot move a sheet to another school', async () => {
+      const ref = doc(asTeacher(), 'activity_submissions', CHILD + '_c1')
+      await assertFails(updateDoc(ref, { school_id: 'elsewhere' }))
+      await assertSucceeds(updateDoc(ref, { reviewStatus: 'teacher_approved', teacherApprovedAt: 'now' }))
+    })
+
+    it('a student cannot write their own points, approvals or unlocks', async () => {
+      const me = doc(asLegacy(), 'users', LEGACY_STUDENT)
+      await assertSucceeds(updateDoc(me, { game_state: game(50) }))
+      await assertSucceeds(updateDoc(me, { game_state: game(50, [], { completed: ['c1'] }) }))
+      await assertFails(updateDoc(me, { game_state: game(51) }))
+      await assertFails(updateDoc(me, { game_state: game(100, ['c1']) }))
+      await assertFails(updateDoc(me, { game_state: game(50, [], { totalPoints: 900 }) }))
+      await assertFails(updateDoc(me, { game_state: game(50, [], { unlockedCount: 9 }) }))
+      await assertFails(updateDoc(me, { game_state: game(50, [], { unlockedCount: 2 }) }))
+      // The 50 points that open the next chapter are really spent.
+      await assertSucceeds(updateDoc(me, { game_state: game(0, [], { unlockedCount: 2 }) }))
+      await assertSucceeds(updateDoc(me, { name: 'New name' }))
+    })
+
+    it('points a student already has stay theirs, and the teacher still awards', async () => {
+      await seed('users/' + LEGACY_STUDENT, { role: 'student', school_id: SCHOOL, name: 'L', game_state: game(400, ['c1']) })
+      const me = doc(asLegacy(), 'users', LEGACY_STUDENT)
+      await assertSucceeds(updateDoc(me, { game_state: game(400, ['c1'], { completed: ['c1', 'c2'] }) }))
+      await assertFails(updateDoc(me, { game_state: game(450, ['c1']) }))
+      await assertSucceeds(updateDoc(doc(asTeacher(), 'users', LEGACY_STUDENT), { game_state: game(450, ['c1', 'c2']) }))
+    })
+
+    it('the old totalPoints field still moves into points', async () => {
+      await seed('users/' + LEGACY_STUDENT, { role: 'student', school_id: SCHOOL, name: 'L', game_state: { totalPoints: 300 } })
+      await assertSucceeds(updateDoc(doc(asLegacy(), 'users', LEGACY_STUDENT), { game_state: game(300) }))
+    })
+
+    it('a self-study account approves its own chapters one at a time', async () => {
+      const me = doc(as(SOLO), 'users', SOLO)
+      await assertSucceeds(updateDoc(me, { game_state: game(50) }))
+      await assertSucceeds(updateDoc(me, { game_state: game(100, ['c1'], { parent_approved: ['c1'] }) }))
+      await assertFails(updateDoc(me, { game_state: game(200, ['c1', 'c2', 'c3']) }))
+      await assertFails(updateDoc(me, { game_state: game(150, ['c1', 'c1']) }))
+      await assertFails(updateDoc(me, { game_state: game(99999, ['c1', 'c2']) }))
+      await assertSucceeds(setDoc(doc(as(SOLO), 'activity_submissions', SOLO + '_c1'), sheet({
+        student_uid: SOLO, school_id: '', reviewStatus: 'teacher_approved', teacherApprovedAt: 'now'
+      })))
+    })
+
+    it('a new profile carries sign-up fields only', async () => {
+      const base = { role: 'individual', name: 'N', email: 'n@example.test', phone: '03001234567' }
+      for (const extra of [{ game_state: game(9999) }, { club_points: 500 }, { family_uid: FAMILY }, { roster_only: true }]) {
+        await assertFails(setDoc(doc(as('new-1'), 'users', 'new-1'), { ...base, ...extra }))
+      }
+      await assertSucceeds(setDoc(doc(as('new-1'), 'users', 'new-1'), base))
+    })
+
+    it('a short child code can be looked up by its school only', async () => {
+      await seed('invites/STU-ABCDE', { role: 'student', status: 'pending', school_id: SCHOOL, child_uid: CHILD })
+      await seed('invites/TCH-ABCDEFGHJK', { role: 'teacher', status: 'pending', school_id: SCHOOL })
+      const guest = env.unauthenticatedContext().firestore()
+      await assertFails(getDoc(doc(guest, 'invites', 'STU-ABCDE')))
+      await assertFails(getDoc(doc(as(STRANGER), 'invites', 'STU-ABCDE')))
+      await assertSucceeds(getDoc(doc(asTeacher(), 'invites', 'STU-ABCDE')))
+      await assertSucceeds(getDoc(doc(guest, 'invites', 'TCH-ABCDEFGHJK')))
+      // Nor does it open an account, which would be the same guess by another door.
+      await assertFails(setDoc(doc(as('new-1'), 'users', 'new-1'), {
+        role: 'student', school_id: SCHOOL, invitation_code: 'STU-ABCDE', name: 'N'
+      }))
+    })
+
+    it('the rate limit counters are closed', async () => {
+      await assertFails(getDoc(doc(asTeacher(), 'rate_limits', 'x')))
+      await assertFails(setDoc(doc(asTeacher(), 'rate_limits', 'x'), { count: 0 }))
     })
   })
 })

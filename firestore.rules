@@ -97,19 +97,105 @@ service cloud.firestore {
       return signedIn() && data.get('family_uid', '') == request.auth.uid;
     }
 
+    // The school on the caller's own profile; '' for a self-study account or
+    // a login with no profile yet.
+    function ownSchool() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid)) ?
+        me().get('school_id', '') : '';
+    }
+
+    // A family writing for one of its own children, under that child's school.
+    // The child's profile is the proof: family_uid on the document being
+    // written is only what the caller typed there.
+    function isOwnChildsWork(data) {
+      let child = get(/databases/$(database)/documents/users/$(data.student_uid)).data;
+      return child.get('family_uid', '') == request.auth.uid &&
+        data.get('school_id', '') == child.get('school_id', '');
+    }
+
+    // Work lands in the queue of the school it names, so it may only name the
+    // learner's own. Without this any account could put made-up work, with a
+    // made-up name, in front of any school's teachers.
+    function isOwnWork(data) {
+      return signedIn() && (
+        (data.student_uid == request.auth.uid &&
+          data.get('school_id', '') == ownSchool()) ||
+        (isMyFamily(data) && isOwnChildsWork(data))
+      );
+    }
+
+    // Documents a learner writes are named after the learner. Otherwise one
+    // account could take the id another child's work is saved under, and that
+    // child could never save.
+    function namedAfterLearner(docId, data) {
+      return docId.matches('(draft_|flutter_)?' + data.student_uid + '_.*');
+    }
+
+    // A sheet's review belongs to the teacher. Only a self-study account,
+    // which has no teacher and no school, may mark its own work approved.
+    function noSelfApproval(data) {
+      return !('recorded_by' in data) &&
+        (
+          (data.get('reviewStatus', '') != 'teacher_approved' &&
+            data.get('teacherApprovedAt', null) == null) ||
+          (me().role == 'individual' && data.get('school_id', '') == '')
+        );
+    }
+
+    // What a learner (or their family) may change in their own game_state.
+    //
+    // The points feed the leaderboard and the approvals open chapters, and
+    // both used to be whatever the browser sent. Everyone starts with 50 and a
+    // chapter is worth 50, so points above 50 + 50 per approved chapter were
+    // not earned; a balance the learner already has is left alone. A school
+    // student's approvals are the teacher's to give. A self-study account
+    // approves its own, one chapter at a time and never more than the books hold.
+    function fairGameState() {
+      let before = resource.data.get('game_state', {});
+      let after = request.resource.data.get('game_state', {});
+      let had = before.get('teacher_approved', []);
+      let approved = after.get('teacher_approved', []);
+      let points = after.get('points', 50);
+      let unlocked = after.get('unlockedCount', 1);
+      return before == after || (
+        (points <= 50 + 50 * approved.size() ||
+          points <= before.get('points', 0) ||
+          points <= before.get('totalPoints', 0)) &&
+        after.get('totalPoints', 0) <= before.get('totalPoints', 0) &&
+        (unlocked <= 1 + approved.size() ||
+          unlocked <= before.get('unlockedCount', 1) ||
+          (unlocked <= before.get('unlockedCount', 1) + 1 &&
+            points <= before.get('points', 50) - 50)) &&
+        (resource.data.role == 'individual' ?
+          (approved.hasAll(had) && approved.size() <= had.size() + 1 &&
+            approved.size() <= 63 && approved.toSet().size() == approved.size()) :
+          (approved == had &&
+            after.get('parent_approved', []) == before.get('parent_approved', [])))
+      );
+    }
+
     // ---------------------------------------------------------------
     // 1. Invites
     // ---------------------------------------------------------------
     // The code itself is the secret: a single doc may be fetched by anyone
     // who knows its exact code (needed pre-auth during registration), but
     // the collection can never be listed/enumerated by outsiders.
+    //
+    // That only holds for a code too long to guess. The dashboards make ten
+    // random characters (TCH-XXXXXXXXXX, fourteen in all). The child codes a
+    // parent types (STU-XXXXX) have five, so nobody outside the school can
+    // look one up here: they are redeemed through claimChild, signed in.
+    function longCode(code) {
+      return code.size() >= 14;
+    }
+
     match /invites/{code} {
-      allow get: if true;
+      allow get: if longCode(code) || isSuper() || (isStaff() && sameSchool(resource.data));
       allow list: if isSuper() || (isStaff() && sameSchool(resource.data));
 
       // Staff create invites only for their own school, only for member roles.
       allow create: if isSuper() || (
-        isStaff() &&
+        isStaff() && longCode(code) &&
         request.resource.data.school_id == mySchool() &&
         request.resource.data.role in ['teacher', 'student'] &&
         request.resource.data.status == 'pending'
@@ -209,7 +295,13 @@ service cloud.firestore {
       //    and school match the profile being created
       // 'super_admin' and 'org_admin' can never be self-assigned (Admin SDK /
       // Firebase console only).
-      allow create: if signedIn() && request.auth.uid == userId && (
+      //
+      // Only the fields the sign-up forms send. A profile that arrives with its
+      // own game_state, club_points or family_uid is one somebody wrote by hand.
+      allow create: if signedIn() && request.auth.uid == userId &&
+        request.resource.data.keys().hasOnly(['role', 'name', 'email', 'phone',
+          'photoURL', 'created_at', 'school_id', 'invitation_code', 'class_id',
+          'linked_student_code']) && (
         (
           request.resource.data.role == 'individual' &&
           !('school_id' in request.resource.data) &&
@@ -223,6 +315,7 @@ service cloud.firestore {
         ) || (
           request.resource.data.role in ['teacher', 'student'] &&
           request.resource.data.invitation_code is string &&
+          longCode(request.resource.data.invitation_code) &&
           get(/databases/$(database)/documents/invites/$(request.resource.data.invitation_code)).data.role == request.resource.data.role &&
           get(/databases/$(database)/documents/invites/$(request.resource.data.invitation_code)).data.status == 'pending' &&
           request.resource.data.school_id == get(/databases/$(database)/documents/invites/$(request.resource.data.invitation_code)).data.school_id
@@ -244,7 +337,8 @@ service cloud.firestore {
         // parent section out of casual reach, nothing more.
         request.auth.uid == userId &&
         onlyKeys(['name', 'phone', 'email', 'photoURL', 'game_state',
-                  'linked_student_code', 'linked_student_uid', 'parentGate'])
+                  'linked_student_code', 'linked_student_uid', 'parentGate']) &&
+        fairGameState()
       ) || (
         // A family editing one of its own children: the same profile and
         // progress fields that child could change for itself, minus the
@@ -254,7 +348,8 @@ service cloud.firestore {
         // family_uid is in no whitelist anywhere, so a client can neither set
         // it nor move a child to another family. Only the Admin SDK can.
         isMyFamily(resource.data) &&
-        onlyKeys(['name', 'photoURL', 'game_state'])
+        onlyKeys(['name', 'photoURL', 'game_state']) &&
+        fairGameState()
       ) || (
         // Teacher: approve/adjust a same-school student's game progress.
         signedIn() && me().role == 'teacher' &&
@@ -319,13 +414,13 @@ service cloud.firestore {
       // work is the sheet they filled in by hand, and the teacher records it
       // through recordActivityForStudent on the Admin SDK, which stamps
       // source 'paper' and recorded_by. PAPER_WORKFLOW_PLAN.md section 3.
-      allow create: if signedIn() && !isPaperLearner() && (
-        request.resource.data.student_uid == request.auth.uid ||
-        isMyFamily(request.resource.data)
-      );
+      allow create: if signedIn() && !isPaperLearner() &&
+        isOwnWork(request.resource.data) &&
+        namedAfterLearner(subId, request.resource.data) &&
+        noSelfApproval(request.resource.data);
 
       allow update: if isSuper() || (
-        isStaff() && sameSchool(resource.data)
+        isStaff() && sameSchool(resource.data) && sameSchool(request.resource.data)
       ) || (
         // The owning student, while the work is still open. The weekly
         // activity is filled in over several days and every autosave (plus the
@@ -351,8 +446,8 @@ service cloud.firestore {
         resource.data.get('reviewStatus', '') != 'teacher_approved' &&
         // Only self-study "individual" accounts may mark their own work
         // approved; a school student's sheet is the teacher's call.
-        (request.resource.data.get('reviewStatus', '') != 'teacher_approved' ||
-         me().role == 'individual')
+        isOwnWork(request.resource.data) &&
+        noSelfApproval(request.resource.data)
       );
       // The parent approval branch is gone with the role.
 
@@ -372,15 +467,18 @@ service cloud.firestore {
         isMyFamily(resource.data)
       );
 
-      allow create: if signedIn() && (
+      allow create: if signedIn() &&
+        namedAfterLearner(draftId, request.resource.data) && (
         request.resource.data.student_uid == request.auth.uid ||
-        isMyFamily(request.resource.data)
+        (isMyFamily(request.resource.data) &&
+          isMyFamily(get(/databases/$(database)/documents/users/$(request.resource.data.student_uid)).data))
       );
 
       allow update: if signedIn() && (
         (resource.data.student_uid == request.auth.uid &&
          request.resource.data.student_uid == request.auth.uid) ||
-        (isMyFamily(resource.data) && isMyFamily(request.resource.data))
+        (isMyFamily(resource.data) && isMyFamily(request.resource.data) &&
+          request.resource.data.student_uid == resource.data.student_uid)
       );
 
       allow delete: if isSuper() || (signedIn() && (
@@ -403,16 +501,11 @@ service cloud.firestore {
       // The page writes this with setDoc({ merge: true }), so the first call
       // of a session is a create and every later one an update — both need
       // the family branch or attendance silently stops recording.
-      allow create: if signedIn() && (
-        request.resource.data.student_uid == request.auth.uid ||
-        isMyFamily(request.resource.data)
-      );
+      allow create: if isOwnWork(request.resource.data) &&
+        namedAfterLearner(sessionId, request.resource.data);
 
-      allow update: if signedIn() && (
-        (resource.data.student_uid == request.auth.uid &&
-         request.resource.data.student_uid == request.auth.uid) ||
-        (isMyFamily(resource.data) && isMyFamily(request.resource.data))
-      );
+      allow update: if isOwnWork(request.resource.data) &&
+        request.resource.data.student_uid == resource.data.student_uid;
     }
 
     // ---------------------------------------------------------------
@@ -454,11 +547,10 @@ service cloud.firestore {
         (isStaff() && sameSchool(resource.data))
       );
 
-      allow create: if signedIn() &&
-        (request.resource.data.student_uid == request.auth.uid ||
-         isMyFamily(request.resource.data)) &&
+      allow create: if isOwnWork(request.resource.data) &&
         request.resource.data.status == 'pending' &&
         request.resource.data.house in ['sidq', 'amanah', 'rahmah', 'adl'] &&
+        namedAfterLearner(logId, request.resource.data) &&
         request.resource.data.habit_id is string &&
         request.resource.data.log_date is string &&
         hasReflection(request.resource.data) &&
@@ -519,9 +611,7 @@ service cloud.firestore {
         (isStaff() && sameSchool(resource.data))
       );
 
-      allow create: if signedIn() &&
-        (request.resource.data.student_uid == request.auth.uid ||
-         isMyFamily(request.resource.data)) &&
+      allow create: if isOwnWork(request.resource.data) &&
         request.resource.data.status == 'pending' &&
         request.resource.data.house in ['sidq', 'amanah', 'rahmah', 'adl'] &&
         request.resource.data.category_id is string &&
@@ -764,6 +854,11 @@ service cloud.firestore {
     // PINs all afternoon — and readable by nobody, because the row's
     // existence tells you a roll number that somebody has been trying.
     match /pin_attempts/{key} {
+      allow read, write: if false;
+    }
+
+    // How often one connection has tried a sign-in lookup (functions/rate-limit.js).
+    match /rate_limits/{key} {
       allow read, write: if false;
     }
 

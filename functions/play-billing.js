@@ -89,25 +89,44 @@ function makeVerifyPlaySubscription({
     const uid = request.auth?.uid;
     if (uid) {
       const tokenHash = createHash('sha256').update(token).digest('hex');
-      // Owner-readable summary; the raw token stays in a server-only doc so
-      // renewals and refunds can be re-checked later.
-      await db.collection('entitlements').doc(uid).set(
-        {
-          individual: {
-            active: result.active,
-            productId,
-            state: result.state,
-            expiryTime: result.expiryTime,
-            tokenHash,
-            verifiedAt: at.toISOString(),
+      const entitlementRef = db.collection('entitlements').doc(uid);
+      const tokenRef = db.collection('play_tokens').doc(tokenHash);
+      await db.runTransaction(async (tx) => {
+        const [known, entitlement] = await Promise.all([tx.get(tokenRef), tx.get(entitlementRef)]);
+        // One subscription, one account: the first that brings the token keeps
+        // it. Sent again from another account it would unlock that one too, and
+        // everybody it was passed on to. The phone that bought it still gets
+        // Play's answer below. Deleting the account frees the token
+        // (account-deletion.js).
+        if (known.exists && known.get('uid') !== uid) {
+          const mine = entitlement.exists && entitlement.get('individual');
+          if (mine && mine.tokenHash === tokenHash && mine.active) {
+            tx.set(entitlementRef, { individual: { active: false, state: 'TOKEN_OF_ANOTHER_ACCOUNT', verifiedAt: at.toISOString() } }, { merge: true });
+          }
+          return;
+        }
+        // Owner-readable summary; the raw token stays in a server-only doc so
+        // renewals and refunds can be re-checked later.
+        tx.set(
+          entitlementRef,
+          {
+            individual: {
+              active: result.active,
+              productId,
+              state: result.state,
+              expiryTime: result.expiryTime,
+              tokenHash,
+              verifiedAt: at.toISOString(),
+            },
           },
-        },
-        { merge: true },
-      );
-      await db.collection('play_tokens').doc(tokenHash).set(
-        { uid, productId, purchaseToken: token, lastState: result.state, verifiedAt: at.toISOString() },
-        { merge: true },
-      );
+          { merge: true },
+        );
+        tx.set(
+          tokenRef,
+          { uid, productId, purchaseToken: token, lastState: result.state, verifiedAt: at.toISOString() },
+          { merge: true },
+        );
+      });
     }
     return result;
   };
