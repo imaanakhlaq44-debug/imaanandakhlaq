@@ -166,24 +166,19 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Explore learning'), findsOneWidget);
   });
-  testWidgets('home adventure tile opens the same native map', (tester) async {
+  testWidgets('every subject shows on the home without scrolling', (
+    tester,
+  ) async {
     viewport(tester);
     final repo = FakeRepository();
     addTearDown(repo.dispose);
     await tester.pumpWidget(ImaanApp(repository: repo));
     await enterSection(tester);
-    // The tile sits below the fold, so the lazy grid builds it on scroll.
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('home-map')),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.ensureVisible(find.byKey(const Key('home-map')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('home-map')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('map-hadith')), findsOneWidget);
-    expect(find.byKey(const Key('reading-hero')), findsNothing);
+    final bar = tester.getRect(find.byKey(const Key('nav-map')));
+    for (var i = 0; i < 8; i++) {
+      final tile = tester.getRect(find.byKey(Key('course-$i')));
+      expect(tile.bottom, lessThanOrEqualTo(bar.top), reason: 'subject $i');
+    }
   });
   testWidgets('adventure map visual review', (tester) async {
     viewport(tester);

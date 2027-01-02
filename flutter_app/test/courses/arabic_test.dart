@@ -190,51 +190,56 @@ void main() {
     expect(after.again, {'2', '5'});
   });
 
-  testWidgets('a lesson: cards, quiz, a mistake, then practice', (
-    tester,
-  ) async {
-    phone(tester);
-    final store = MemoryArabicStore();
-    await tester.pumpWidget(
-      app(ArabicCourseScreen(scope: 'guest', store: store)),
-    );
-    await settle(tester);
-    await shot(tester, '1-course');
-    expect(find.byKey(const Key('arabic-practise')), findsNothing);
+  testWidgets(
+    'a lesson: cards, quiz, a mistake, then practice',
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+    (tester) async {
+      phone(tester);
+      final store = MemoryArabicStore();
+      await tester.pumpWidget(
+        app(ArabicCourseScreen(scope: 'guest', store: store)),
+      );
+      await settle(tester);
+      await shot(tester, '1-course');
+      expect(find.byKey(const Key('arabic-practise')), findsNothing);
 
-    await tap(tester, 'arabic-play');
-    await shot(tester, '2-card');
-    final lesson = level.lessons.first;
-    for (final w in lesson.words) {
-      expect(find.text(w.word), findsOneWidget);
-      expect(find.text(w.ur), findsOneWidget);
-      expect(find.text(w.en), findsOneWidget);
-      await tap(tester, 'arabic-next');
-    }
-    await shot(tester, '3-meaning');
-    final questions = ArabicQuestion.forWords(lesson.words, lesson.words);
-    await answerAll(tester, questions, slips: 1);
-    await shot(tester, '6-end');
-    expect(find.text('Lesson 1 done!'), findsOneWidget);
-    expect(store.data.stars, {'lesson-01': 2});
-    expect(store.data.again, {lesson.words.first.id});
-    expect(Rewards.instance.state.itemStars, {'arabic/lesson-01': 2});
+      await tap(tester, 'arabic-play');
+      await shot(tester, '2-card');
+      final lesson = level.lessons.first;
+      for (final w in lesson.words) {
+        expect(find.text(w.word), findsOneWidget);
+        expect(find.text(w.ur), findsOneWidget);
+        expect(find.text(w.en), findsOneWidget);
+        await tap(tester, 'arabic-next');
+      }
+      await shot(tester, '3-meaning');
+      final questions = ArabicQuestion.forWords(lesson.words, lesson.words);
+      await answerAll(tester, questions, slips: 1);
+      await shot(tester, '6-end');
+      expect(find.text('Lesson 1 done!'), findsOneWidget);
+      expect(store.data.stars, {'lesson-01': 2});
+      expect(store.data.again, {lesson.words.first.id});
+      expect(Rewards.instance.state.itemStars, {'arabic/lesson-01': 2});
 
-    await tester.pump(const Duration(seconds: 6));
-    await tap(tester, 'arabic-done');
-    expect(find.text('Start lesson 2'), findsOneWidget);
-    await shot(tester, '7-after');
-    await tap(tester, 'arabic-practise');
-    await answerAll(
-      tester,
-      ArabicQuestion.forWords([lesson.words.first], lesson.words),
-    );
-    expect(find.text('Practice done!'), findsOneWidget);
-    expect(store.data.again, isEmpty);
-    expect(store.data.stars, {'lesson-01': 2});
-    await tap(tester, 'arabic-done');
-    expect(find.byKey(const Key('arabic-practise')), findsNothing);
-  });
+      await tester.pump(const Duration(seconds: 6));
+      await tap(tester, 'arabic-done');
+      expect(find.text('Start lesson 2'), findsOneWidget);
+      await shot(tester, '7-after');
+      await tap(tester, 'arabic-practise');
+      await answerAll(
+        tester,
+        ArabicQuestion.forWords([lesson.words.first], lesson.words),
+      );
+      expect(find.text('Practice done!'), findsOneWidget);
+      expect(store.data.again, isEmpty);
+      expect(store.data.stars, {'lesson-01': 2});
+      await tap(tester, 'arabic-done');
+      expect(find.byKey(const Key('arabic-practise')), findsNothing);
+    },
+  );
 
   testWidgets('a failed save can be tried again', (tester) async {
     phone(tester);

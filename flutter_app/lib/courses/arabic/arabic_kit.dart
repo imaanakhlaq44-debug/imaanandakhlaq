@@ -1,4 +1,4 @@
-/// Colours and text of the Arabic course, and its card on the home page.
+/// Colours and text of the Arabic course, and its card.
 library;
 
 import 'package:flutter/material.dart';
@@ -105,7 +105,7 @@ class DaadMark extends StatelessWidget {
   );
 }
 
-/// The way into the Arabic course from the Individual home.
+/// The way into the Arabic course from the "Imaan Akhlaq Courses" page.
 class ArabicBanner extends StatelessWidget {
   const ArabicBanner({super.key, required this.onTap});
   final VoidCallback onTap;

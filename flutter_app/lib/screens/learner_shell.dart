@@ -90,7 +90,11 @@ class _LearnerShellState extends State<LearnerShell> {
   @override
   Widget build(BuildContext context) => _hadithScope == null
       ? _build(context)
-      : LanguageScope(child: _build(context));
+      : LanguageScope(
+          // Built inside the scope, so the titles and the bottom menu follow a
+          // language switch too.
+          child: Builder(builder: (_) => _build(context)),
+        );
 
   Widget _build(BuildContext context) => PopScope(
     canPop: false,
@@ -208,7 +212,6 @@ class _LearnerShellState extends State<LearnerShell> {
               onMenu: _hadithScope == null
                   ? null
                   : () => _scaffold.currentState?.openDrawer(),
-              onMap: () => _select(1),
               learner: widget.learner,
               books: _books,
               onContinue: _continue,

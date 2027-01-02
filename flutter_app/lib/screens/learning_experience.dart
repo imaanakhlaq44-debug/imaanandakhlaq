@@ -9,13 +9,12 @@ import '../domain.dart';
 import 'book_cover.dart';
 import 'hadith_screen.dart';
 import '../courses/arabic/arabic_kit.dart'
-    show ArabicBanner, DaadMark, arabicAccent, arabicTint;
-import '../courses/ramadan/ramadan_banner.dart';
+    show DaadMark, arabicAccent, arabicTint;
+import '../courses/course_shelf.dart';
 import '../courses/ramadan/ramadan_kit.dart'
     show DayPicture, ramadanAccent, ramadanTint;
 import '../courses/registry.dart';
 import 'ui_kit.dart';
-import 'entry_screens.dart' show brandCream;
 import '../l10n/language.dart';
 import '../audio/voice.dart';
 import '../rewards/rewards.dart';
@@ -122,12 +121,10 @@ class LearningDashboard extends StatelessWidget {
     required this.books,
     required this.onContinue,
     required this.onCourse,
-    this.onMap,
     this.rewardScope,
     this.onMenu,
     this.onJourney,
   });
-  final VoidCallback? onMap;
 
   /// Opens the side menu (Individual only); null hides the ☰ button.
   final VoidCallback? onMenu;
@@ -143,10 +140,9 @@ class LearningDashboard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-    final columns = scale > 1.2 || MediaQuery.sizeOf(context).width < 350
-        ? 2
-        : 3;
-    final count = courseNames.length + (onMap == null ? 0 : 1);
+    final width = MediaQuery.sizeOf(context).width;
+    final columns = width < 350 ? (scale > 1.2 ? 2 : 3) : (scale > 1.2 ? 3 : 4);
+    final count = courseNames.length;
     if (rewardScope != null) {
       Rewards.instance.use(rewardScope!);
       // A spoken greeting the first time the Individual home appears.
@@ -155,384 +151,287 @@ class LearningDashboard extends StatelessWidget {
       );
     }
     final actionScope = rewardScope ?? learner?.uid ?? 'guest';
-    return CustomScrollView(
-      key: const PageStorageKey('smart-home'),
-      slivers: [
-        SliverToBoxAdapter(
-          child: _ContinueCard(
-            learner: learner,
-            books: books,
-            onContinue: onContinue,
-            onMenu: onMenu,
-          ),
-        ),
-        if (onJourney != null)
+    return ColoredBox(
+      color: Colors.white,
+      child: CustomScrollView(
+        key: const PageStorageKey('smart-home'),
+        slivers: [
           SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-              child: FilledButton.icon(
-                key: const Key('continue-journey'),
-                icon: const Icon(Icons.explore_outlined),
-                onPressed: onJourney,
-                label: Text(
-                  learningJourneyEnabled
-                      ? tr('Continue Journey', 'سفر جاری رکھیں')
-                      : tr(
-                          'Learning Journey · Preview',
-                          'سیکھنے کا سفر · جھلک',
-                        ),
+            child: _HomeHero(onMenu: onMenu, showRewards: rewardScope != null),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      tr('What shall we learn?', 'آج کیا سیکھیں؟'),
+                      style: displayStyle(22),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _StartCards(
+                    stacked: scale > 1.2 || width < 350,
+                    cards: [
+                      _storyCard(),
+                      if (onJourney != null) _journeyCard(),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 24, 16, 12),
+            sliver: SliverToBoxAdapter(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  tr('Explore learning', 'سیکھنے کی دنیا'),
+                  style: displayStyle(19),
                 ),
               ),
             ),
           ),
-        if (rewardScope != null)
-          const SliverPadding(
-            padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
-            sliver: SliverToBoxAdapter(
-              child: Reveal(index: 0, child: RewardStrip()),
-            ),
-          ),
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            rewardScope == null ? 22 : 18,
-            20,
-            12,
-          ),
-          sliver: SliverToBoxAdapter(
-            child: Reveal(
-              index: 0,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    tr('Explore learning', 'سیکھنے کی دنیا'),
-                    style: displayStyle(23),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    tr(
-                      'Pick a subject and start a little adventure.',
-                      'کوئی مضمون چنیں اور ایک ننھا سا سفر شروع کریں۔',
-                    ),
-                    style: const TextStyle(color: mutedInk, fontSize: 13.5),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          sliver: SliverGrid.builder(
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: columns,
-              mainAxisExtent: scale > 1.2 ? 132 + (scale - 1) * 64 : 124,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-            ),
-            itemCount: count,
-            itemBuilder: (context, i) => Reveal(
-              index: 1 + i,
-              child: i == 8
-                  ? _MapTile(onTap: onMap)
-                  : _SubjectTile(index: i, onTap: () => onCourse(i)),
-            ),
-          ),
-        ),
-        if (rewardScope != null)
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-            sliver: SliverToBoxAdapter(
-              child: Reveal(
-                index: count + 1,
-                child: RamadanBanner(onTap: () => onCourse(8)),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            sliver: SliverGrid.builder(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
+                // A 68 circle, a gap of 6, then up to two lines of text.
+                mainAxisExtent: scale > 1.2 ? 82 + scale * 44 : 110,
+                crossAxisSpacing: 8,
+                mainAxisSpacing: 8,
+              ),
+              itemCount: count,
+              itemBuilder: (context, i) => Reveal(
+                index: 1 + i,
+                child: _HomeTile(
+                  key: Key('course-$i'),
+                  label: courseName(i),
+                  tint: courseTints[i],
+                  onTap: () => onCourse(i),
+                  picture: CourseArtwork(index: i, size: 46),
+                ),
               ),
             ),
           ),
-        if (rewardScope != null)
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            sliver: SliverToBoxAdapter(
-              child: Reveal(
-                index: count + 1,
-                child: ArabicBanner(onTap: () => onCourse(9)),
-              ),
-            ),
-          ),
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
-          sliver: SliverToBoxAdapter(
-            child: Reveal(
-              index: count + 1,
-              child: SmallActionCard(
-                key: ValueKey('small-action-$actionScope'),
-                scope: actionScope,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// One subject: tinted card, artwork on a white disc, rounded label.
-class _SubjectTile extends StatelessWidget {
-  const _SubjectTile({required this.index, required this.onTap});
-  final int index;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) {
-    final accent = courseAccents[index];
-    final tint = courseTints[index];
-    return Pressable(
-      scale: .95,
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
-          boxShadow: [
-            BoxShadow(
-              color: accent.withValues(alpha: .16),
-              blurRadius: 14,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Material(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(22),
-            side: BorderSide(color: accent.withValues(alpha: .22), width: 1.2),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Ink(
-            // Light at the top, the subject colour deepening toward the base.
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Color.lerp(tint, Colors.white, .55)!,
-                  tint,
-                  Color.lerp(tint, accent, .16)!,
-                ],
-                stops: const [0, .55, 1],
-              ),
-            ),
-            child: InkWell(
-              key: Key('course-$index'),
-              onTap: onTap,
-              splashColor: accent.withValues(alpha: .15),
-              child: Stack(
-                children: [
-                  // Soft accent wave across the bottom of the card.
-                  Positioned(
-                    left: -30,
-                    right: -30,
-                    bottom: -44,
-                    child: Container(
-                      height: 70,
-                      decoration: BoxDecoration(
-                        borderRadius: const BorderRadius.all(
-                          Radius.elliptical(120, 40),
-                        ),
-                        color: accent.withValues(alpha: .1),
+          if (rewardScope != null)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+              sliver: SliverToBoxAdapter(
+                child: Reveal(
+                  index: count + 1,
+                  child: CourseShelfBanner(
+                    onTap: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        builder: (_) => CourseShelfScreen(onCourse: onCourse),
                       ),
                     ),
                   ),
-                  // Sparkle in the corner.
-                  Positioned(
-                    right: 9,
-                    top: 8,
-                    child: Icon(
-                      Icons.auto_awesome,
-                      size: 13,
-                      color: accent.withValues(alpha: .45),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 11, 8, 10),
-                    child: Column(
-                      children: [
-                        // Icon on a white disc inside a soft accent halo.
-                        Container(
-                          width: 66,
-                          height: 66,
-                          padding: const EdgeInsets.all(3),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                accent.withValues(alpha: .55),
-                                accent.withValues(alpha: .12),
-                              ],
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: accent.withValues(alpha: .28),
-                                blurRadius: 12,
-                                offset: const Offset(0, 5),
-                              ),
-                            ],
-                          ),
-                          child: Container(
-                            alignment: Alignment.center,
-                            decoration: const BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                            ),
-                            child: CourseArtwork(index: index, size: 44),
-                          ),
-                        ),
-                        const SizedBox(height: 7),
-                        Expanded(
-                          child: Center(
-                            child: Text(
-                              courseName(index),
-                              textAlign: TextAlign.center,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: displayStyle(
-                                14.5,
-                                color: Color.lerp(accent, brandNavy, .4)!,
-                                height: 1.1,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The ninth tile: the story map, drawn as the "special" card.
-class _MapTile extends StatelessWidget {
-  const _MapTile({required this.onTap});
-  final VoidCallback? onTap;
-  @override
-  Widget build(BuildContext context) => Pressable(
-    scale: .95,
-    child: Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(
-            color: brandNavy.withValues(alpha: .28),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            sliver: SliverToBoxAdapter(
+              child: Reveal(
+                index: count + 1,
+                child: SmallActionCard(
+                  key: ValueKey('small-action-$actionScope'),
+                  scope: actionScope,
+                ),
+              ),
+            ),
           ),
         ],
       ),
-      child: Material(
-        borderRadius: BorderRadius.circular(22),
-        clipBehavior: Clip.antiAlias,
-        child: Ink(
-          // Same evening sky as the story hero, so the "special" tile belongs.
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [brandNavy, Color(0xFF3B3485), Color(0xFF8A3F8C)],
-              stops: [0, .55, 1],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+    );
+  }
+
+  Widget _storyCard() => FutureBuilder<List<Book>>(
+    future: books,
+    builder: (context, snapshot) {
+      final done = learner?.completed.toSet() ?? <String>{};
+      final next = snapshot.data
+          ?.expand((book) => book.chapters)
+          .where((chapter) => !done.contains(chapter.id))
+          .firstOrNull;
+      return _StartCard(
+        key: const Key('continue-learning'),
+        color: const Color(0xFFC4286A),
+        title: tr('Read a story', 'کہانی پڑھیں'),
+        note: learner == null
+            ? tr('Story time', 'کہانی کا وقت')
+            : next?.title ?? tr('Continue reading', 'پڑھنا جاری رکھیں'),
+        onTap: onContinue,
+      );
+    },
+  );
+
+  Widget _journeyCard() => _StartCard(
+    key: const Key('continue-journey'),
+    color: brandNavy,
+    title: learningJourneyEnabled
+        ? tr('Continue Journey', 'سفر جاری رکھیں')
+        : tr('Learning Journey', 'سیکھنے کا سفر'),
+    note: learningJourneyEnabled
+        ? tr('Level by level', 'درجہ بہ درجہ')
+        : tr('Preview', 'جھلک'),
+    onTap: onJourney!,
+  );
+}
+
+/// The two ways to start, side by side; one above the other when the text is
+/// large or the phone is narrow.
+class _StartCards extends StatelessWidget {
+  const _StartCards({required this.stacked, required this.cards});
+  final bool stacked;
+  final List<Widget> cards;
+  @override
+  Widget build(BuildContext context) => stacked
+      ? Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 10,
+          children: cards,
+        )
+      : IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 10,
+            children: [for (final card in cards) Expanded(child: card)],
           ),
-          child: InkWell(
-            key: const Key('home-map'),
-            onTap: onTap,
-            child: Stack(
+        );
+}
+
+class _StartCard extends StatelessWidget {
+  const _StartCard({
+    super.key,
+    required this.color,
+    required this.title,
+    required this.note,
+    required this.onTap,
+  });
+  final Color color;
+  final String title, note;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: Pressable(
+      scale: .97,
+      child: Material(
+        color: color,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Positioned(
-                  right: -22,
-                  bottom: -22,
-                  child: Icon(
-                    Icons.map_rounded,
-                    size: 84,
-                    color: Colors.white.withValues(alpha: .1),
-                  ),
-                ),
-                const Positioned(
-                  left: 10,
-                  top: 10,
-                  child: Icon(
-                    Icons.auto_awesome,
-                    size: 12,
-                    color: Color(0xCCFFE7A8),
-                  ),
-                ),
-                const Positioned(
-                  right: 12,
-                  top: 30,
-                  child: Icon(
-                    Icons.auto_awesome,
-                    size: 9,
-                    color: Color(0x99FFE7A8),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 60,
-                        height: 60,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [Color(0xFFFFC56B), brandOrange],
-                          ),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: .7),
-                            width: 2,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(
-                                0xFFFFB45C,
-                              ).withValues(alpha: .55),
-                              blurRadius: 16,
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.explore_rounded,
+                Text(title, style: displayStyle(16.5, color: Colors.white)),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        note,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
                           color: Colors.white,
-                          size: 34,
+                          fontSize: 13,
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      Expanded(
-                        child: Center(
-                          child: Text(
-                            tr('Adventure map', 'مہم کا نقشہ'),
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: displayStyle(
-                              14.5,
-                              color: Colors.white,
-                              height: 1.1,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 6),
+                    const Icon(
+                      Icons.arrow_forward_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Hairline of the home page's white panels.
+const homeLine = Color(0xFFE5E9F0);
+
+/// The one card style of the home page: white, a hairline, no shadow.
+class HomePanel extends StatelessWidget {
+  const HomePanel({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    clipBehavior: Clip.antiAlias,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(18),
+      side: const BorderSide(color: homeLine),
+    ),
+    child: child,
+  );
+}
+
+/// A subject: its picture on a round tint, its name underneath.
+class _HomeTile extends StatelessWidget {
+  const _HomeTile({
+    super.key,
+    required this.label,
+    required this.tint,
+    required this.picture,
+    required this.onTap,
+  });
+  final String label;
+  final Color tint;
+  final Widget picture;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: Pressable(
+      scale: .96,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Column(
+          children: [
+            Container(
+              width: 68,
+              height: 68,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
+              child: picture,
+            ),
+            const SizedBox(height: 6),
+            Expanded(
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: brandNavy,
+                  fontSize: 13,
+                  height: 1.2,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     ),
@@ -605,461 +504,191 @@ class _SmallActionCardState extends State<SmallActionCard>
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedContainer(
-    duration: const Duration(milliseconds: 350),
-    curve: Curves.easeOutCubic,
-    clipBehavior: Clip.antiAlias,
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(22),
-      gradient: LinearGradient(
-        colors: _done
-            ? const [Color(0xFFE3F6EA), Color(0xFFFFF4D6)]
-            : const [Color(0xFFFFF1DE), Color(0xFFFFE4EE)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      border: Border.all(
-        color: (_done ? const Color(0xFF1F8A5B) : brandOrange).withValues(
-          alpha: .28,
-        ),
-      ),
-      boxShadow: [
-        BoxShadow(
-          color: brandOrange.withValues(alpha: .12),
-          blurRadius: 16,
-          offset: const Offset(0, 6),
-        ),
-      ],
-    ),
-    child: Stack(
-      children: [
-        // Sun rays peeking from the corner.
-        Positioned(
-          left: -34,
-          top: -34,
-          child: Container(
-            width: 120,
-            height: 120,
+  Widget build(BuildContext context) => HomePanel(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+      child: Row(
+        children: [
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 250),
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(
-                colors: [
-                  const Color(0xFFFFD27A).withValues(alpha: .55),
-                  const Color(0x00FFD27A),
-                ],
+              color: _done ? const Color(0xFFE0F2E7) : const Color(0xFFFFEFD9),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              _done ? Icons.favorite_rounded : Icons.wb_sunny_rounded,
+              color: _done ? _doneGreen : brandOrange,
+              size: 24,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _done
+                      ? tr('MashaAllah!', 'ماشاءاللہ!')
+                      : tr('Today’s small action', 'آج کا ننھا نیک کام'),
+                  style: TextStyle(
+                    color: _done ? _doneGreen : mutedInk,
+                    fontSize: 13,
+                  ),
+                ),
+                Text(
+                  _done
+                      ? tr(
+                          'You did a good deed today.',
+                          'آج آپ نے ایک نیک کام کیا۔',
+                        )
+                      : tr(_action.en, _action.ur),
+                  style: const TextStyle(
+                    color: brandNavy,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Semantics(
+            button: true,
+            label: _done ? 'Done' : 'I did it',
+            child: InkResponse(
+              key: const Key('small-action-done'),
+              onTap: _toggle,
+              radius: 26,
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: _done ? _doneGreen : Colors.white,
+                    border: Border.all(
+                      color: _done ? _doneGreen : const Color(0xFFA9B3C6),
+                      width: 2,
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.check_rounded,
+                    size: 20,
+                    color: _done ? Colors.white : const Color(0xFFA9B3C6),
+                  ),
+                ),
               ),
             ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
-          child: Row(
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: brandOrange.withValues(alpha: .25),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 300),
-                  transitionBuilder: (child, anim) =>
-                      ScaleTransition(scale: anim, child: child),
-                  child: Icon(
-                    _done ? Icons.favorite_rounded : Icons.wb_sunny_rounded,
-                    key: ValueKey(_done),
-                    color: _done ? brandPink : brandOrange,
-                    size: 28,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _done
-                          ? tr('MashaAllah!', 'ماشاءاللہ!')
-                          : tr('Today’s small action', 'آج کا ننھا نیک کام'),
-                      style: displayStyle(
-                        17,
-                        color: _done
-                            ? const Color(0xFF1F8A5B)
-                            : const Color(0xFFB45F0A),
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      _done
-                          ? tr(
-                              'You did a good deed today.',
-                              'آج آپ نے ایک نیک کام کیا۔',
-                            )
-                          : tr(_action.en, _action.ur),
-                      style: const TextStyle(
-                        color: brandNavy,
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Semantics(
-                button: true,
-                label: _done ? 'Done' : 'I did it',
-                child: Pressable(
-                  scale: .9,
-                  child: Material(
-                    color: _done ? const Color(0xFF1F8A5B) : Colors.white,
-                    shape: const StadiumBorder(),
-                    elevation: _done ? 0 : 2,
-                    shadowColor: brandOrange.withValues(alpha: .3),
-                    child: InkWell(
-                      key: const Key('small-action-done'),
-                      customBorder: const StadiumBorder(),
-                      onTap: _toggle,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        child: Icon(
-                          Icons.check_rounded,
-                          size: 22,
-                          color: _done ? Colors.white : brandOrange,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+        ],
+      ),
     ),
   );
 }
 
-class _ContinueCard extends StatelessWidget {
-  const _ContinueCard({
-    required this.learner,
-    required this.books,
-    required this.onContinue,
-    this.onMenu,
-  });
-  final Profile? learner;
-  final Future<List<Book>> books;
-  final VoidCallback onContinue;
+const _doneGreen = Color(0xFF1F8A5B);
+
+/// The navy top of the home page: the menu, the learner's rewards and the
+/// sound and language switches over the two readers. The white page begins
+/// with its rounded edge, so the picture sits on it.
+class _HomeHero extends StatelessWidget {
+  const _HomeHero({required this.onMenu, required this.showRewards});
   final VoidCallback? onMenu;
+  final bool showRewards;
   @override
   Widget build(BuildContext context) => Container(
     key: const Key('reading-hero'),
-    clipBehavior: Clip.antiAlias,
-    decoration: const BoxDecoration(
-      borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
-      // Storybook evening sky: deep navy at the top-left where the text sits,
-      // warming through violet into a soft sunset pink behind the artwork.
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          brandNavy,
-          Color(0xFF3B3485),
-          Color(0xFF7A3E8E),
-          Color(0xFFC4507E),
-        ],
-        stops: [0, .42, .75, 1],
-      ),
-    ),
+    color: Colors.white,
     child: Stack(
-      // Passthrough keeps the hero full width under the language switch.
-      fit: StackFit.passthrough,
       children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final stacked =
-                constraints.maxWidth < 300 ||
-                MediaQuery.textScalerOf(context).scale(14) > 19;
-            Widget artwork(double width, double height) => Image.asset(
-              'assets/images/reading-hero-book1.png',
-              key: const Key('reading-hero-art'),
-              width: width,
-              height: height,
-              fit: BoxFit.contain,
-              alignment: Alignment.bottomCenter,
-              cacheWidth: 640,
-              excludeFromSemantics: true,
-            );
-            Widget label() => Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: brandOrange.withValues(alpha: .9),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                learner == null
-                    ? tr('Story time', 'کہانی کا وقت')
-                    : tr('Up next', 'اگلا سبق'),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: .3,
-                ),
-              ),
-            );
-            Widget title() => FutureBuilder<List<Book>>(
-              future: books,
-              builder: (context, snapshot) {
-                final done = learner?.completed.toSet() ?? <String>{};
-                final next = snapshot.data
-                    ?.expand((book) => book.chapters)
-                    .where((chapter) => !done.contains(chapter.id))
-                    .firstOrNull;
-                return Text(
-                  learner == null
-                      ? tr('Read a story together', 'آئیں مل کر کہانی پڑھیں')
-                      : next?.title ??
-                            tr('Continue reading', 'پڑھنا جاری رکھیں'),
-                  maxLines: stacked ? null : 3,
-                  overflow: stacked ? null : TextOverflow.ellipsis,
-                  style: displayStyle(23, color: Colors.white, height: 1.15),
-                );
-              },
-            );
-            Widget button() => FilledButton.icon(
-              key: const Key('continue-learning'),
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: brandPink,
-                minimumSize: const Size(48, 46),
-                padding: const EdgeInsets.fromLTRB(10, 0, 16, 0),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                elevation: 2,
-                shadowColor: Colors.black26,
-              ),
-              icon: const Icon(Icons.play_circle_fill_rounded, size: 26),
-              onPressed: onContinue,
-              label: Text(
-                learner == null
-                    ? tr('Read a story', 'کہانی پڑھیں')
-                    : tr('Continue', 'جاری رکھیں'),
-                style: const TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            );
-            final w = constraints.maxWidth;
-            final topInset = MediaQuery.paddingOf(context).top;
-            Widget star(double left, double top, double size, double alpha) =>
-                Positioned(
-                  left: left,
-                  top: top + topInset,
-                  child: Icon(
-                    Icons.auto_awesome,
-                    size: size,
-                    color: const Color(0xFFFFE7A8).withValues(alpha: alpha),
-                  ),
-                );
-            Widget dot(double left, double top, double size, double alpha) =>
-                Positioned(
-                  left: left,
-                  top: top + topInset,
-                  child: Container(
-                    width: size,
-                    height: size,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white.withValues(alpha: alpha),
-                    ),
-                  ),
-                );
-            final rings = [
-              // Warm lamp-light glow behind the reading children.
-              PositionedDirectional(
-                end: stacked ? null : -w * .12,
-                start: stacked ? w * .5 - 160 : null,
-                bottom: stacked ? 30 : -90,
-                child: IgnorePointer(
-                  child: Container(
-                    width: 320,
-                    height: 320,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        colors: [
-                          const Color(0xFFFFB45C).withValues(alpha: .55),
-                          const Color(0xFFFF8A5C).withValues(alpha: .18),
-                          const Color(0x00FF8A5C),
-                        ],
-                        stops: const [0, .5, 1],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              // Soft rolling hill along the bottom edge.
-              Positioned(
-                left: -w * .2,
-                right: -w * .2,
-                bottom: -150,
-                child: Container(
-                  height: 200,
-                  decoration: BoxDecoration(
-                    borderRadius: const BorderRadius.all(
-                      Radius.elliptical(400, 120),
-                    ),
-                    color: Colors.white.withValues(alpha: .07),
-                  ),
-                ),
-              ),
-              Positioned(
-                left: -60,
-                top: -60,
-                child: Container(
-                  width: 170,
-                  height: 170,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: .06),
-                      width: 16,
-                    ),
-                  ),
-                ),
-              ),
-              // Crescent moon, just below the language switch.
-              PositionedDirectional(
-                end: 24,
-                top: 54 + topInset,
-                child: Transform.rotate(
-                  angle: -.5,
-                  child: Icon(
-                    Icons.nightlight_round,
-                    size: 26,
-                    color: const Color(0xFFFFE7A8),
-                    shadows: [
-                      Shadow(
-                        color: const Color(0xFFFFD27A).withValues(alpha: .8),
-                        blurRadius: 14,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              star(w * .38, 18, 14, .85),
-              star(w * .55, 46, 10, .6),
-              star(w * .8, 64, 12, .7),
-              dot(w * .3, 40, 3, .5),
-              dot(w * .66, 22, 3, .7),
-              dot(w * .52, 84, 2.5, .45),
-              dot(w * .9, 40, 2.5, .55),
-            ];
-            if (stacked) {
-              return Stack(
-                children: [
-                  ...rings,
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      20,
-                      onMenu == null ? 20 : 64,
-                      20,
-                      20,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        label(),
-                        const SizedBox(height: 8),
-                        title(),
-                        const SizedBox(height: 8),
-                        Center(child: artwork(220, 145)),
-                        const SizedBox(height: 12),
-                        SizedBox(width: double.infinity, child: button()),
-                      ],
-                    ),
-                  ),
-                ],
-              );
-            }
-            return ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 188),
-              child: Stack(
-                children: [
-                  ...rings,
-                  PositionedDirectional(
-                    end: -8,
-                    bottom: 0,
-                    child: artwork(constraints.maxWidth * .58, 176),
-                  ),
-                  Padding(
-                    padding: EdgeInsetsDirectional.fromSTEB(
-                      20,
-                      onMenu == null ? 26 : 64,
-                      0,
-                      22,
-                    ),
-                    child: SizedBox(
-                      width: constraints.maxWidth * .46,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          label(),
-                          const SizedBox(height: 10),
-                          title(),
-                          const SizedBox(height: 16),
-                          button(),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
-        if (onMenu != null)
-          PositionedDirectional(
-            start: 12,
-            top: 10 + MediaQuery.paddingOf(context).top,
-            child: Material(
-              color: Colors.white.withValues(alpha: .16),
-              shape: const CircleBorder(),
-              child: IconButton(
-                key: const Key('open-menu'),
-                tooltip: tr('Menu', 'مینو'),
-                onPressed: onMenu,
-                icon: const Icon(Icons.menu_rounded, color: Colors.white),
+        // Ends a pixel early: a navy hairline showed under the white edge.
+        const Positioned.fill(
+          bottom: 1,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [brandNavy, Color(0xFF4B3A93)],
               ),
             ),
           ),
-        // Language switch, on top of the artwork so it is always tappable.
-        PositionedDirectional(
-          end: 14,
-          top: 12 + MediaQuery.paddingOf(context).top,
-          child: const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SoundToggle(onDark: true),
-              SizedBox(width: 6),
-              LanguageToggle(onDark: true),
-            ],
-          ),
+        ),
+        Column(
+          children: [
+            SizedBox(height: 8 + MediaQuery.paddingOf(context).top),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                children: [
+                  if (onMenu != null)
+                    Material(
+                      color: Colors.white.withValues(alpha: .16),
+                      shape: const CircleBorder(),
+                      child: IconButton(
+                        key: const Key('open-menu'),
+                        tooltip: tr('Menu', 'مینو'),
+                        onPressed: onMenu,
+                        icon: const Icon(
+                          Icons.menu_rounded,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (showRewards) const RewardCounts(),
+                            const SoundToggle(onDark: true),
+                            const SizedBox(width: 6),
+                            const LanguageToggle(onDark: true),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(
+              height: 152,
+              width: double.infinity,
+              child: Stack(
+                alignment: Alignment.bottomCenter,
+                children: [
+                  Positioned(
+                    bottom: 18,
+                    child: Image.asset(
+                      'assets/images/choose-space-hero.webp',
+                      key: const Key('reading-hero-art'),
+                      height: 132,
+                      cacheWidth: 640,
+                      excludeFromSemantics: true,
+                    ),
+                  ),
+                  Container(
+                    height: 24,
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(24),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ],
     ),

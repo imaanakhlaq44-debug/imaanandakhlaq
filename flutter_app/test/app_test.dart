@@ -816,7 +816,7 @@ Future<void> precacheExperienceImages(WidgetTester tester) async {
     () => Future.wait([
       precacheImage(
         const ResizeImage(
-          AssetImage('assets/images/reading-hero-book1.png'),
+          AssetImage('assets/images/choose-space-hero.webp'),
           width: 640,
         ),
         context,
