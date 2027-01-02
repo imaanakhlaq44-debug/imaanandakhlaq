@@ -4,7 +4,7 @@ import '../../l10n/language.dart';
 import 'ramadan_art.dart';
 import 'ramadan_kit.dart';
 
-/// The way into the children's Ramadan from the Individual home.
+/// The way into the children's Ramadan from the "Imaan Akhlaq Courses" page.
 class RamadanBanner extends StatelessWidget {
   const RamadanBanner({super.key, required this.onTap});
   final VoidCallback onTap;

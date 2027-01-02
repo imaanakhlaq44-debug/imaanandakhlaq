@@ -351,9 +351,10 @@ class BadgeMedal extends StatelessWidget {
   );
 }
 
-/// Streak, stars and badges for the learner, shown on the Individual home.
-class RewardStrip extends StatelessWidget {
-  const RewardStrip({super.key});
+/// The learner's streak and stars on the dark top of the Individual home.
+/// A tap opens the shelf with the badges.
+class RewardCounts extends StatelessWidget {
+  const RewardCounts({super.key});
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -362,104 +363,48 @@ class RewardStrip extends StatelessWidget {
       final s = Rewards.instance.state;
       final now = Rewards.instance.clock();
       final streak = s.streakOn(now);
-      final today = s.learnedOn(now);
-      return Material(
-        color: Colors.transparent,
+      return Semantics(
+        button: true,
+        excludeSemantics: true,
+        label: tr(
+          'My rewards: $streak days streak, ${s.stars} stars',
+          'میرے انعامات: $streak دن لگاتار، ${s.stars} ستارے',
+        ),
+        onTap: () => showBadgesSheet(context),
         child: InkWell(
           key: const Key('reward-strip'),
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(24),
           onTap: () => showBadgesSheet(context),
-          child: Ink(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: _gold.withValues(alpha: .3)),
-              boxShadow: [
-                BoxShadow(
-                  color: _gold.withValues(alpha: .14),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                _StripItem(
-                  icon: Icons.local_fire_department_rounded,
-                  color: today ? _flame : const Color(0xFFC9BFB3),
-                  value: streak,
-                  label: tr(
-                    streak == 1 ? 'day streak' : 'days streak',
-                    'دن لگاتار',
+          child: SizedBox(
+            height: 48,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.local_fire_department_rounded,
+                    color: s.learnedOn(now)
+                        ? const Color(0xFFFF9A3D)
+                        : const Color(0xFFB9B4D6),
+                    size: 20,
                   ),
-                ),
-                const _Divider(),
-                _StripItem(
-                  icon: Icons.star_rounded,
-                  color: _gold,
-                  value: s.stars,
-                  label: tr('stars', 'ستارے'),
-                ),
-                const _Divider(),
-                _StripItem(
-                  icon: Icons.workspace_premium_rounded,
-                  color: const Color(0xFF7B4FD6),
-                  value: s.badges.length,
-                  label: tr(s.badges.length == 1 ? 'badge' : 'badges', 'بیج'),
-                ),
-                const Icon(Icons.chevron_right_rounded, color: mutedInk),
-              ],
+                  const SizedBox(width: 3),
+                  CountUp(streak, style: displayStyle(16, color: Colors.white)),
+                  const SizedBox(width: 10),
+                  const Icon(Icons.star_rounded, color: _gold, size: 20),
+                  const SizedBox(width: 3),
+                  CountUp(
+                    s.stars,
+                    style: displayStyle(16, color: Colors.white),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       );
     },
-  );
-}
-
-class _Divider extends StatelessWidget {
-  const _Divider();
-  @override
-  Widget build(BuildContext context) =>
-      Container(width: 1, height: 34, color: lineColor);
-}
-
-class _StripItem extends StatelessWidget {
-  const _StripItem({
-    required this.icon,
-    required this.color,
-    required this.value,
-    required this.label,
-  });
-  final IconData icon;
-  final Color color;
-  final int value;
-  final String label;
-  @override
-  Widget build(BuildContext context) => Expanded(
-    child: Column(
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: color, size: 22),
-            const SizedBox(width: 3),
-            CountUp(value, style: displayStyle(20)),
-          ],
-        ),
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: mutedInk,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
-    ),
   );
 }
 

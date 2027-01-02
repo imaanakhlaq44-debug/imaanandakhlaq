@@ -28,7 +28,11 @@ class _GuestShellState extends State<GuestShell> {
   late Future<List<Book>> _books = Catalog().books();
   void _select(int tab) => setState(() => _tab = tab);
   @override
-  Widget build(BuildContext context) => LanguageScope(child: _build(context));
+  Widget build(BuildContext context) => LanguageScope(
+    // Built inside the scope, so the titles and the bottom menu follow a
+    // language switch too.
+    child: Builder(builder: (_) => _build(context)),
+  );
 
   Widget _build(BuildContext context) => PopScope(
     canPop: false,
@@ -62,7 +66,6 @@ class _GuestShellState extends State<GuestShell> {
             0 => LearningDashboard(
               rewardScope: 'guest',
               onMenu: () => _scaffold.currentState?.openDrawer(),
-              onMap: () => _select(1),
               books: _books,
               onContinue: () => _select(3),
               onJourney: learningJourneyEnabled

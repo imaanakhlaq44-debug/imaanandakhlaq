@@ -13,9 +13,9 @@ void main() {
           ..addFont(rootBundle.load('assets/fonts/roboto-regular.ttf'))
           ..addFont(rootBundle.load('assets/fonts/roboto-bold.ttf')))
         .load();
-    await (FontLoader('Fredoka')
-          ..addFont(rootBundle.load('assets/fonts/fredoka.ttf')))
-        .load();
+    await (FontLoader(
+      'Fredoka',
+    )..addFont(rootBundle.load('assets/fonts/fredoka.ttf'))).load();
     await (FontLoader('JameelNoori')
           ..addFont(rootBundle.load('assets/fonts/jameel-noori-nastaleeq.ttf')))
         .load();
@@ -46,12 +46,13 @@ void main() {
 
     await tester.tap(find.byKey(const Key('choose-individual')));
     await tester.pumpAndSettle();
-    final art = tester.getRect(find.byKey(const Key('reading-hero-art')));
-    final title = tester.getRect(find.text('آئیں مل کر کہانی پڑھیں'));
+    final story = tester.getRect(find.byKey(const Key('continue-learning')));
+    final journey = tester.getRect(find.byKey(const Key('continue-journey')));
+    expect(story.top, journey.top, reason: 'the two cards share one line');
     expect(
-      art.center.dx < title.center.dx,
+      story.center.dx > journey.center.dx,
       isTrue,
-      reason: 'in Urdu the picture sits left of the words',
+      reason: 'in Urdu the first card is on the right',
     );
     expect(find.text('سیکھنے کی دنیا'), findsOneWidget);
     expect(
@@ -70,16 +71,16 @@ void main() {
     await tester.tap(find.byKey(const Key('language-toggle')));
     await tester.pumpAndSettle();
     expect(find.text('Explore learning'), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget, reason: 'the menu follows');
     expect(
       Directionality.of(tester.element(find.text('Explore learning'))),
       TextDirection.ltr,
     );
-    final artEn = tester.getRect(find.byKey(const Key('reading-hero-art')));
-    final titleEn = tester.getRect(find.text('Read a story together'));
     expect(
-      artEn.center.dx > titleEn.center.dx,
+      tester.getRect(find.byKey(const Key('continue-learning'))).center.dx <
+          tester.getRect(find.byKey(const Key('continue-journey'))).center.dx,
       isTrue,
-      reason: 'in English the picture sits right of the words',
+      reason: 'in English the first card is on the left',
     );
   });
 }
